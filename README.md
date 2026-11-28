@@ -12,6 +12,8 @@ and run commands or copy files in the guest. Names and paths are checked
 before they reach `VBoxManage`, a guest password never appears on a command
 line, and a command prefix (`ssh`) drives a VirtualBox on another machine.
 
+This deck is part of [Deckyard](https://github.com/deckyard), community decks for [Jennifer](https://jennifer-lang.dev/).
+
 **[Documentation](https://deckyard.github.io/deck-virtualbox/)**
 
 ## Install
