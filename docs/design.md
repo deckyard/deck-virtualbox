@@ -16,7 +16,7 @@ folders. `run` reaches any other subcommand.
 
 Not in scope:
 
-- **The SOAP web service.** `vboxwebsrv` is the separate `@deckyard/virtualboxws`
+- **The SOAP web service.** `vboxwebsrv` is the separate `@skiffyard/virtualboxws`
   deck. Capabilities are per deck, and one deck with both backends would make
   every consumer grant both `exec` and `net`.
 - **VirtualBox before 7.** `open` refuses an older major version.
