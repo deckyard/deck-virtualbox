@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.27.0
+# pragma-jennifer-version: >=0.29.0
 
 # virtualbox - parse: the two output forms VBoxManage has. `--machinereadable`
 # prints `key="value"` lines; `list` prints blocks of `Key:   value` lines

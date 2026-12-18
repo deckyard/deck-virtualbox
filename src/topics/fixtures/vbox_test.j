@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.27.0
+# pragma-jennifer-version: >=0.29.0
 
 # virtualbox - the test fixtures, kept in src/ because jvc runs the overlays
 # from a copy of src/ alone. Each is a file's lines, joined with "\n" to
@@ -82,7 +82,8 @@ def const VBOX_OUTPUT as map of string to list of string init {
         'Parent UUID:    9b3c1d2e-4f5a-4b6c-8d7e-9f0a1b2c3d4e',
         'State:          created',
         'Type:           normal (differencing)',
-        'Location:       /home/ada/VirtualBox VMs/web/Snapshots/{c4d5e6f7-0a1b-4c2d-9e3f-4a5b6c7d8e9f}.vdi',
+        'Location:       /home/ada/VirtualBox VMs/web/Snapshots/' +
+            '{c4d5e6f7-0a1b-4c2d-9e3f-4a5b6c7d8e9f}.vdi',
         'Storage format: VDI',
         'Capacity:       20480 MBytes',
         'Encryption:     disabled',
@@ -198,8 +199,10 @@ def const VBOX_OUTPUT as map of string to list of string init {
     ],
     "notfound.err": [
         "VBoxManage: error: Could not find a registered machine named 'ghost'",
-        'VBoxManage: error: Details: code VBOX_E_OBJECT_NOT_FOUND (0x80bb0001), component VirtualBoxWrap, interface IVirtualBox, callee nsISupports',
-        'VBoxManage: error: Context: "FindMachine(Bstr(a->argv[0]).raw(), machine.asOutParam())" at line 3127 of file VBoxManageInfo.cpp',
+        'VBoxManage: error: Details: code VBOX_E_OBJECT_NOT_FOUND (0x80bb0001), component ' +
+            'VirtualBoxWrap, interface IVirtualBox, callee nsISupports',
+        'VBoxManage: error: Context: "FindMachine(Bstr(a->argv[0]).raw(), machine.asOutParam())" ' +
+            'at line 3127 of file VBoxManageInfo.cpp',
         ''
     ],
     "showvminfo-off.out": [

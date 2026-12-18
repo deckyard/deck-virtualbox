@@ -1,7 +1,7 @@
 #!/usr/bin/env -S jennifer run
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.27.0
+# pragma-jennifer-version: >=0.29.0
 
 /**
  * buildvm example: a throw-away build machine from an appliance. It imports
@@ -39,15 +39,15 @@ def keep as bool init len($args) > 4 and $args[4] == "--keep";
  * machine's session a moment after `powerOff` returns, so a delete right
  * away can find it still locked; wait for `poweroff` and retry a few times.
  *
- * @param vb {virtualbox.Host} the host
- * @param name {string} the machine
+ * @param vbArg {virtualbox.Host} the host
+ * @param nameArg {string} the machine
  */
-func deleteWhenUnlocked(vb as virtualbox.Host, name as string) {
+func deleteWhenUnlocked(vbArg as virtualbox.Host, nameArg as string) {
     def tries as int init 0;
     while (true) {
         try {
-            if (virtualbox.state($vb, $name) == "poweroff") {
-                virtualbox.delete($vb, $name);
+            if (virtualbox.state($vbArg, $nameArg) == "poweroff") {
+                virtualbox.delete($vbArg, $nameArg);
                 return;
             }
         } catch (e) {
@@ -57,7 +57,7 @@ func deleteWhenUnlocked(vb as virtualbox.Host, name as string) {
         }
         $tries = $tries + 1;
         if ($tries > 20) {
-            throw Error{kind: "virtualbox", message: $name + " did not power off within 10 s"};
+            throw Error{kind: "virtualbox", message: $nameArg + " did not power off within 10 s"};
         }
         time.sleep(time.fromMilliseconds(500));
     }

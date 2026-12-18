@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.27.0
+# pragma-jennifer-version: >=0.29.0
 
 # virtualbox - core: the configuration, the host handle, the argument checks,
 # running VBoxManage with a deadline, and its errors. Spliced into
@@ -26,7 +26,8 @@ def const CONTROL as string init '[\x00-\x1f\x7f-\x9f]';
 
 # what an error message never shows: control characters, and the bidi marks,
 # embeddings, overrides and isolates that reorder a terminal line
-def const UNSHOWN as string init '[\x00-\x1f\x7f-\x9f\x{200e}\x{200f}\x{202a}-\x{202e}\x{2066}-\x{2069}]';
+def const UNSHOWN as string init '[\x00-\x1f\x7f-\x9f\x{200e}\x{200f}' +
+    '\x{202a}-\x{202e}\x{2066}-\x{2069}]';
 
 # characters an argument may not hold over a command prefix: the remote login
 # shell must be POSIX sh, where single quotes quote everything, but fish reads
@@ -52,7 +53,8 @@ def const STOP_GRACE_MS as int init 5000;
  * with the `with*` functions.
  *
  * @field binary {string} the program, `"VBoxManage"` from `PATH` by default
- * @field prefix {list of string} a command `VBoxManage` runs under, such as `["ssh", "admin@host"]`; empty to run it here
+ * @field prefix {list of string} a command `VBoxManage` runs under, such as
+ *   `["ssh", "admin@host"]`; empty to run it here
  * @field timeoutMs {int} how long an ordinary call may run
  * @field longTimeoutMs {int} how long an import, export, clone, snapshot or guest copy may run
  */
@@ -86,8 +88,11 @@ export def struct Host {
  *
  * @field kind {string} always `"virtualbox"`
  * @field message {string} `virtualbox: ` and what went wrong
- * @field reason {string} `"exit"` (`VBoxManage` ran and failed), `"timeout"` (it did not answer within the deadline), or `""` for any other failure (a check before the call, a program that cannot run, unreadable output)
- * @field code {string} the `VBOX_E_*`, `E_*` or `NS_ERROR_*` code `VBoxManage` named, such as `VBOX_E_OBJECT_NOT_FOUND`; `""` when it named none
+ * @field reason {string} `"exit"` (`VBoxManage` ran and failed), `"timeout"` (it did not answer
+ *   within the deadline), or `""` for any other failure (a check before the call, a program that
+ *   cannot run, unreadable output)
+ * @field code {string} the `VBOX_E_*`, `E_*` or `NS_ERROR_*` code `VBoxManage` named, such as
+ *   `VBOX_E_OBJECT_NOT_FOUND`; `""` when it named none
  * @field exitCode {int} `VBoxManage`'s exit code when `reason` is `"exit"`; 0 otherwise
  */
 export def struct VirtualboxError {
@@ -163,7 +168,7 @@ func cleaned(s as string, most as int) {
  * @example
  *   def vb as virtualbox.Host init virtualbox.open(virtualbox.local());
  */
-export func local() {
+export func local() as Config {
     return Config{
         binary: "VBoxManage",
         prefix: [],
@@ -182,13 +187,16 @@ export func local() {
  * would pass the quotes on literally: point `withBinary` at a wrapper script
  * instead. Use key authentication: the deck cannot answer a password prompt.
  *
- * @param prefix {list of string} the command, such as `["ssh", "-o", "BatchMode=yes", "admin@host"]`
+ * @param prefix {list of string} the command, such as
+ *   `["ssh", "-o", "BatchMode=yes", "admin@host"]`
  * @return {Config} the configuration
- * @throws {VirtualboxError} kind "virtualbox" if the prefix is empty or an element is empty or holds a control character
+ * @throws {VirtualboxError} kind "virtualbox" if the prefix is empty or an element is empty or
+ *   holds a control character
  * @example
- *   def c as virtualbox.Config init virtualbox.remote(["ssh", "-o", "BatchMode=yes", "admin@vmhost"]);
+ *   def c as virtualbox.Config init virtualbox.remote(
+ *       ["ssh", "-o", "BatchMode=yes", "admin@vmhost"]);
  */
-export func remote(prefix as list of string) {
+export func remote(prefix as list of string) as Config {
     if (len($prefix) == 0) {
         fail("the command prefix is empty");
     }
@@ -209,9 +217,10 @@ export func remote(prefix as list of string) {
  * @param c {Config} the configuration
  * @param binary {string} the program: a name looked up in `PATH`, or a path
  * @return {Config} the changed copy
- * @throws {VirtualboxError} kind "virtualbox" if it is empty, starts with `-`, holds `=` or a control character
+ * @throws {VirtualboxError} kind "virtualbox" if it is empty, starts with `-`, holds `=` or a
+ *   control character
  */
-export func withBinary(c as Config, binary as string) {
+export func withBinary(c as Config, binary as string) as Config {
     checkPath($binary, "the VBoxManage program");
     if (strings.contains($binary, "=")) {
         fail("the VBoxManage program must not hold =, which env reads as a variable, got " +
@@ -230,7 +239,7 @@ export func withBinary(c as Config, binary as string) {
  * @return {Config} the changed copy
  * @throws {VirtualboxError} kind "virtualbox" if it is out of range
  */
-export func withTimeout(c as Config, ms as int) {
+export func withTimeout(c as Config, ms as int) as Config {
     checkRange($ms, 1, 86400000, "the timeout");
     def out as Config init $c;
     $out.timeoutMs = $ms;
@@ -246,7 +255,7 @@ export func withTimeout(c as Config, ms as int) {
  * @return {Config} the changed copy
  * @throws {VirtualboxError} kind "virtualbox" if it is out of range
  */
-export func withLongTimeout(c as Config, ms as int) {
+export func withLongTimeout(c as Config, ms as int) as Config {
     checkRange($ms, 1, 86400000, "the long timeout");
     def out as Config init $c;
     $out.longTimeoutMs = $ms;
@@ -259,12 +268,13 @@ export func withLongTimeout(c as Config, ms as int) {
  *
  * @param c {Config} the configuration
  * @return {Host} the host, for every other call
- * @throws {VirtualboxError} kind "virtualbox" if `VBoxManage` cannot run, fails, prints no version or is older than VirtualBox 7
+ * @throws {VirtualboxError} kind "virtualbox" if `VBoxManage` cannot run, fails, prints no version
+ *   or is older than VirtualBox 7
  * @example
  *   def vb as virtualbox.Host init virtualbox.open(virtualbox.local());
  *   io.printf("VirtualBox %s\n", $vb.version);
  */
-export func open(c as Config) {
+export func open(c as Config) as Host {
     def r as os.Result init execute($c, ["--version"], $c.timeoutMs, "--version");
     if ($r.exitCode != 0) {
         failed("--version", $r);
@@ -457,7 +467,8 @@ func shellQuoted(s as string) {
  * @param timeoutMs {int} the deadline
  * @param what {string} the operation, for error messages
  * @return {os.Result} the exit code and output
- * @throws {VirtualboxError} kind "virtualbox" if an argument cannot go through the prefix, it cannot start, runs too long or prints something that is not UTF-8
+ * @throws {VirtualboxError} kind "virtualbox" if an argument cannot go through the prefix, it
+ *   cannot start, runs too long or prints something that is not UTF-8
  */
 func execute(c as Config, args as list of string, timeoutMs as int, what as string) {
     if (len($c.prefix) > 0) {
@@ -676,7 +687,7 @@ func explain(stderr as string) {
  *       }
  *   }
  */
-export func errorCode(e as VirtualboxError) {
+export func errorCode(e as VirtualboxError) as string {
     return $e.code;
 }
 
@@ -688,11 +699,12 @@ export func errorCode(e as VirtualboxError) {
  * @param h {Host} the host
  * @param args {list of string} the arguments after `VBoxManage`, such as `["list", "dhcpservers"]`
  * @return {string} its standard output
- * @throws {VirtualboxError} kind "virtualbox" if an argument is empty, too long or holds a control character, or the command fails
+ * @throws {VirtualboxError} kind "virtualbox" if an argument is empty, too long or holds a control
+ *   character, or the command fails
  * @example
  *   io.printf("%s", virtualbox.run($vb, ["list", "dhcpservers"]));
  */
-export func run(h as Host, args as list of string) {
+export func run(h as Host, args as list of string) as string {
     if (len($args) == 0) {
         fail("run needs a subcommand");
     }

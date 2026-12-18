@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.27.0
+# pragma-jennifer-version: >=0.29.0
 
 # virtualbox - snapshots: snapshots, clones, and OVA / OVF import and export.
 # Spliced into virtualbox.j via include.
@@ -11,7 +11,8 @@
  * @field name {string} its name
  * @field uuid {string} its UUID
  * @field description {string} its description, `""` if it has none
- * @field depth {int} how deep in the tree it is: 0 for the first snapshot, 1 for one taken from it, ...
+ * @field depth {int} how deep in the tree it is: 0 for the first snapshot, 1 for one taken from it,
+ *   ...
  * @field current {bool} whether the machine runs from it
  */
 export def struct Snapshot {
@@ -35,7 +36,7 @@ export def struct Snapshot {
  *       io.printf("%s%s\n", strings.replicate("  ", $s.depth), $s.name);
  *   }
  */
-export func snapshots(h as Host, vm as string) {
+export func snapshots(h as Host, vm as string) as list of Snapshot {
     checkVm($vm);
     return snapshotsFrom(pairs(call(
         $h,
@@ -88,7 +89,7 @@ func snapshotsFrom(lines as list of Pair) {
  * @example
  *   virtualbox.takeSnapshot($vb, "web", "before-upgrade", "");
  */
-export func takeSnapshot(h as Host, vm as string, name as string, description as string) {
+export func takeSnapshot(h as Host, vm as string, name as string, description as string) as string {
     checkVm($vm);
     checkName($name, "the snapshot name");
     def args as list of string init ["snapshot", $vm, "take", $name];
@@ -108,9 +109,10 @@ export func takeSnapshot(h as Host, vm as string, name as string, description as
  * @param h {Host} the host
  * @param vm {string} the machine's name or UUID
  * @param name {string} the snapshot's name or UUID
- * @throws {VirtualboxError} kind "virtualbox" if an argument is unusable or VirtualBox refuses (the machine runs, no such snapshot)
+ * @throws {VirtualboxError} kind "virtualbox" if an argument is unusable or VirtualBox refuses (the
+ *   machine runs, no such snapshot)
  */
-export func restoreSnapshot(h as Host, vm as string, name as string) {
+export func restoreSnapshot(h as Host, vm as string, name as string) as null {
     checkVm($vm);
     checkName($name, "the snapshot name");
     callLong($h, ["snapshot", $vm, "restore", $name], "snapshot " + $vm + " restore");
@@ -124,7 +126,7 @@ export func restoreSnapshot(h as Host, vm as string, name as string) {
  * @param name {string} the snapshot's name or UUID
  * @throws {VirtualboxError} kind "virtualbox" if an argument is unusable or VirtualBox refuses
  */
-export func deleteSnapshot(h as Host, vm as string, name as string) {
+export func deleteSnapshot(h as Host, vm as string, name as string) as null {
     checkVm($vm);
     checkName($name, "the snapshot name");
     callLong($h, ["snapshot", $vm, "delete", $name], "snapshot " + $vm + " delete");
@@ -141,7 +143,7 @@ export func deleteSnapshot(h as Host, vm as string, name as string) {
  * @example
  *   virtualbox.clone($vb, "template", "web2");
  */
-export func clone(h as Host, vm as string, newName as string) {
+export func clone(h as Host, vm as string, newName as string) as null {
     checkVm($vm);
     checkName($newName, "the clone's name");
     callLong($h, ["clonevm", $vm, "--name", $newName, "--register"], "clonevm " + $vm);
@@ -157,7 +159,7 @@ export func clone(h as Host, vm as string, newName as string) {
  * @param newName {string} the clone's name
  * @throws {VirtualboxError} kind "virtualbox" if a name is unusable or VirtualBox refuses
  */
-export func linkedClone(h as Host, vm as string, snapshot as string, newName as string) {
+export func linkedClone(h as Host, vm as string, snapshot as string, newName as string) as null {
     checkVm($vm);
     checkName($snapshot, "the snapshot name");
     checkName($newName, "the clone's name");
@@ -185,7 +187,7 @@ export func linkedClone(h as Host, vm as string, snapshot as string, newName as 
  * @param path {string} the appliance file
  * @throws {VirtualboxError} kind "virtualbox" if the path is unusable or VirtualBox refuses
  */
-export func importOva(h as Host, path as string) {
+export func importOva(h as Host, path as string) as null {
     checkAppliance($path);
     callLong($h, ["import", $path], "import");
 }
@@ -196,11 +198,12 @@ export func importOva(h as Host, path as string) {
  * @param h {Host} the host
  * @param path {string} the appliance file
  * @param name {string} the imported machine's name
- * @throws {VirtualboxError} kind "virtualbox" if an argument is unusable or VirtualBox refuses (the name is taken)
+ * @throws {VirtualboxError} kind "virtualbox" if an argument is unusable or VirtualBox refuses (the
+ *   name is taken)
  * @example
  *   virtualbox.importAs($vb, "/srv/images/debian.ova", "build-1");
  */
-export func importAs(h as Host, path as string, name as string) {
+export func importAs(h as Host, path as string, name as string) as null {
     checkAppliance($path);
     checkName($name, "the machine name");
     callLong($h, ["import", $path, "--vsys", "0", "--vmname", $name], "import");
@@ -216,7 +219,7 @@ export func importAs(h as Host, path as string, name as string) {
  * @param path {string} the appliance file to write
  * @throws {VirtualboxError} kind "virtualbox" if an argument is unusable or VirtualBox refuses
  */
-export func exportOva(h as Host, vm as string, path as string) {
+export func exportOva(h as Host, vm as string, path as string) as null {
     checkVm($vm);
     checkAppliance($path);
     callLong($h, ["export", $vm, "--output", $path], "export " + $vm);

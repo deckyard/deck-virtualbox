@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.27.0
+# pragma-jennifer-version: >=0.29.0
 
 # virtualbox - white-box tests for the machine topic. Spliced into
 # virtualbox_test.j via include.
@@ -200,7 +200,8 @@ func testSetNic() {
         strings.join(calls($d), ";"),
         "modifyvm|web|--nic1|nat;modifyvm|web|--nic2|bridged|--bridgeadapter2|eth0;" +
             "modifyvm|web|--nic3|hostonly|--hostonlyadapter3|vboxnet0;" +
-            "modifyvm|web|--nic4|intnet|--intnet4|lan;modifyvm|web|--nic5|natnetwork|--natnetwork5|lab;" +
+            "modifyvm|web|--nic4|intnet|--intnet4|lan;" +
+            "modifyvm|web|--nic5|natnetwork|--natnetwork5|lab;" +
             "modifyvm|web|--nic6|none");
     try {
         setNic(fakeHost(), "web", 1, "nat", "eth0");
@@ -238,8 +239,10 @@ func testStorage() {
     testing.assertEqual(
         strings.join(calls($d), ";"),
         "storagectl|web|--name|SATA|--add|sata;" +
-            "storageattach|web|--storagectl|SATA|--port|0|--device|0|--type|hdd|--medium|/srv/vms/web.vdi;" +
-            "storageattach|web|--storagectl|SATA|--port|1|--device|0|--type|dvddrive|--medium|/srv/iso/debian.iso;" +
+            "storageattach|web|--storagectl|SATA|--port|0|--device|0|--type|hdd" +
+            "|--medium|/srv/vms/web.vdi;" +
+            "storageattach|web|--storagectl|SATA|--port|1|--device|0|--type|dvddrive" +
+            "|--medium|/srv/iso/debian.iso;" +
             "storageattach|web|--storagectl|SATA|--port|1|--device|0|--medium|none");
     try {
         addController(fakeHost(), "web", "SATA", "nvme");
@@ -310,6 +313,7 @@ func testMediumKeywordsAreRefusedAsPaths() {
     attachDisk(fakeHost(), "web", "SATA", 0, 0, "./none");
     testing.assertEqual(
         strings.join(calls($d), ";"),
-        "storageattach|web|--storagectl|SATA|--port|1|--device|0|--type|dvddrive|--medium|emptydrive;" +
+        "storageattach|web|--storagectl|SATA|--port|1|--device|0|--type|dvddrive" +
+            "|--medium|emptydrive;" +
             "storageattach|web|--storagectl|SATA|--port|0|--device|0|--type|hdd|--medium|./none");
 }

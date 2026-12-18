@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.27.0
+# pragma-jennifer-version: >=0.29.0
 
 # virtualbox - white-box tests for the core topic, and the helpers every
 # topic's tests share. Spliced into virtualbox_test.j via include.
@@ -118,7 +118,8 @@ func testRemoteQuotesEveryArgumentForTheRemoteShell() {
         strings.join(
             commandLine($c, ["showvminfo", "it's mine; rm -rf /", "--machinereadable"]),
             "|"),
-        "ssh|-o|BatchMode=yes|admin@vmhost|env|LC_ALL=C.UTF-8|'VBoxManage'|'showvminfo'|'it'\\''s mine; rm -rf /'|'--machinereadable'");
+        "ssh|-o|BatchMode=yes|admin@vmhost|env|LC_ALL=C.UTF-8|'VBoxManage'|'showvminfo'|" +
+            "'it'\\''s mine; rm -rf /'|'--machinereadable'");
     testing.assertEqual(
         strings.join(commandLine(local(), ["list", "vms"]), "|"),
         "env|LC_ALL=C.UTF-8|VBoxManage|list|vms");
@@ -254,7 +255,8 @@ func testAFailureCarriesTheCodeAndTheExitCode() {
         testing.assertEqual($e.kind, "virtualbox");
         testing.assertEqual(
             $e.message,
-            "virtualbox: showvminfo ghost: Could not find a registered machine named 'ghost' (VBOX_E_OBJECT_NOT_FOUND, exit 1)");
+            "virtualbox: showvminfo ghost: Could not find a registered machine named 'ghost' " +
+                "(VBOX_E_OBJECT_NOT_FOUND, exit 1)");
         testing.assertEqual(errorCode($e), "VBOX_E_OBJECT_NOT_FOUND");
         # a VirtualboxError: the reason, the code and the exit code as fields
         testing.assertEqual($e.reason, "exit");
@@ -292,7 +294,8 @@ func testAFailureWithoutVBoxManageLines() {
 func testExplainPrefersTheFirstErrorLine() {
     def e as list of string init explain(
         "Progress state: E_FAIL\n" +
-            "VBoxManage: error: Details: code E_ACCESSDENIED (0x80070005), component SessionMachine\n" +
+            "VBoxManage: error: Details: code E_ACCESSDENIED (0x80070005), component " +
+            "SessionMachine\n" +
             "VBoxManage: error: The machine is locked\n" +
             "VBoxManage: error: Context: \"LockMachine\"\n");
     testing.assertEqual($e[0], "The machine is locked");
@@ -388,7 +391,8 @@ func testAVBoxManageThatIgnoresSigtermIsLeftRunning() {
     } catch (e) {
         testing.assertContains(
             $e.message,
-            "virtualbox: list vms: no answer after 200 ms; still running 5000 ms after SIGTERM, left running as pid ");
+            "virtualbox: list vms: no answer after 200 ms; still running 5000 ms after SIGTERM, " +
+                "left running as pid ");
     }
     def spent as int init time.milliseconds(time.sub(time.now(), $started));
     testing.assertTrue($spent >= 5000 and $spent < 6500);
@@ -402,8 +406,10 @@ func testNsErrorCodes() {
         $d,
         "startvm_web",
         "err",
-        "VBoxManage: error: The virtual machine 'web' has terminated unexpectedly during startup\n" +
-            "VBoxManage: error: Details: code NS_ERROR_FAILURE (0x80004005), component MachineWrap, interface IMachine\n");
+        "VBoxManage: error: The virtual machine 'web' has terminated unexpectedly during " +
+            "startup\n" +
+            "VBoxManage: error: Details: code NS_ERROR_FAILURE (0x80004005), component " +
+            "MachineWrap, interface IMachine\n");
     try {
         start(fakeHost(), "web");
         missed("start");

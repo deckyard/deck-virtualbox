@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.27.0
+# pragma-jennifer-version: >=0.29.0
 
 # virtualbox - power: starting, stopping, pausing and saving machines, and
 # NAT port forwards. Spliced into virtualbox.j via include.
@@ -16,11 +16,12 @@ def const LIVE_STATES as list of string init ["running", "paused"];
  *
  * @param h {Host} the host
  * @param vm {string} the machine's name or UUID
- * @throws {VirtualboxError} kind "virtualbox" if the name is unusable or VirtualBox refuses (already running, `VBOX_E_INVALID_OBJECT_STATE`)
+ * @throws {VirtualboxError} kind "virtualbox" if the name is unusable or VirtualBox refuses
+ *   (already running, `VBOX_E_INVALID_OBJECT_STATE`)
  * @example
  *   virtualbox.start($vb, "web");
  */
-export func start(h as Host, vm as string) {
+export func start(h as Host, vm as string) as null {
     startWith($h, $vm, "headless");
 }
 
@@ -29,10 +30,11 @@ export func start(h as Host, vm as string) {
  *
  * @param h {Host} the host
  * @param vm {string} the machine's name or UUID
- * @param mode {string} `headless` (no window), `gui` (a window) or `separate` (headless, with a window that may be closed)
+ * @param mode {string} `headless` (no window), `gui` (a window) or `separate` (headless, with a
+ *   window that may be closed)
  * @throws {VirtualboxError} kind "virtualbox" if the name or mode is unusable or VirtualBox refuses
  */
-export func startWith(h as Host, vm as string, mode as string) {
+export func startWith(h as Host, vm as string, mode as string) as null {
     checkVm($vm);
     checkChoice($mode, START_MODES, "the start mode");
     call($h, ["startvm", $vm, "--type", $mode], "startvm " + $vm);
@@ -58,7 +60,7 @@ func control(h as Host, vm as string, action as string) {
  * @param vm {string} the machine's name or UUID
  * @throws {VirtualboxError} kind "virtualbox" if the name is unusable or the machine is not running
  */
-export func powerOff(h as Host, vm as string) {
+export func powerOff(h as Host, vm as string) as null {
     control($h, $vm, "poweroff");
 }
 
@@ -70,7 +72,7 @@ export func powerOff(h as Host, vm as string) {
  * @param vm {string} the machine's name or UUID
  * @throws {VirtualboxError} kind "virtualbox" if the name is unusable or the machine is not running
  */
-export func acpiShutdown(h as Host, vm as string) {
+export func acpiShutdown(h as Host, vm as string) as null {
     control($h, $vm, "acpipowerbutton");
 }
 
@@ -81,7 +83,7 @@ export func acpiShutdown(h as Host, vm as string) {
  * @param vm {string} the machine's name or UUID
  * @throws {VirtualboxError} kind "virtualbox" if the name is unusable or the machine is not running
  */
-export func pause(h as Host, vm as string) {
+export func pause(h as Host, vm as string) as null {
     control($h, $vm, "pause");
 }
 
@@ -92,7 +94,7 @@ export func pause(h as Host, vm as string) {
  * @param vm {string} the machine's name or UUID
  * @throws {VirtualboxError} kind "virtualbox" if the name is unusable or the machine is not paused
  */
-export func resume(h as Host, vm as string) {
+export func resume(h as Host, vm as string) as null {
     control($h, $vm, "resume");
 }
 
@@ -103,7 +105,7 @@ export func resume(h as Host, vm as string) {
  * @param vm {string} the machine's name or UUID
  * @throws {VirtualboxError} kind "virtualbox" if the name is unusable or the machine is not running
  */
-export func reset(h as Host, vm as string) {
+export func reset(h as Host, vm as string) as null {
     control($h, $vm, "reset");
 }
 
@@ -114,7 +116,7 @@ export func reset(h as Host, vm as string) {
  * @param vm {string} the machine's name or UUID
  * @throws {VirtualboxError} kind "virtualbox" if the name is unusable or the machine is not running
  */
-export func saveState(h as Host, vm as string) {
+export func saveState(h as Host, vm as string) as null {
     control($h, $vm, "savestate");
 }
 
@@ -128,7 +130,7 @@ export func saveState(h as Host, vm as string) {
  * @return {list of Forward} the rules
  * @throws {VirtualboxError} kind "virtualbox" as `info`
  */
-export func forwards(h as Host, vm as string) {
+export func forwards(h as Host, vm as string) as list of Forward {
     return info($h, $vm).forwards;
 }
 
@@ -144,7 +146,7 @@ export func forwards(h as Host, vm as string) {
  * @example
  *   virtualbox.addForward($vb, "web", virtualbox.forward(1, "ssh", 2222, 22));
  */
-export func forward(nic as int, name as string, hostPort as int, guestPort as int) {
+export func forward(nic as int, name as string, hostPort as int, guestPort as int) as Forward {
     return Forward{
         nic: $nic,
         name: $name,
@@ -163,9 +165,10 @@ export func forward(nic as int, name as string, hostPort as int, guestPort as in
  * @param h {Host} the host
  * @param vm {string} the machine's name or UUID
  * @param rule {Forward} the rule, from `forward`
- * @throws {VirtualboxError} kind "virtualbox" if the rule is unusable or VirtualBox refuses (a name or host port in use)
+ * @throws {VirtualboxError} kind "virtualbox" if the rule is unusable or VirtualBox refuses (a name
+ *   or host port in use)
  */
-export func addForward(h as Host, vm as string, rule as Forward) {
+export func addForward(h as Host, vm as string, rule as Forward) as null {
     checkForward($rule);
     def spec as string init $rule.name + "," + $rule.protocol + "," + $rule.hostIp + "," +
         convert.toString($rule.hostPort) + "," + $rule.guestIp + "," +
@@ -180,9 +183,10 @@ export func addForward(h as Host, vm as string, rule as Forward) {
  * @param vm {string} the machine's name or UUID
  * @param nic {int} the NIC, from 1
  * @param name {string} the rule's name
- * @throws {VirtualboxError} kind "virtualbox" if the name is unusable or VirtualBox refuses (no such rule)
+ * @throws {VirtualboxError} kind "virtualbox" if the name is unusable or VirtualBox refuses (no
+ *   such rule)
  */
-export func removeForward(h as Host, vm as string, nic as int, name as string) {
+export func removeForward(h as Host, vm as string, nic as int, name as string) as null {
     checkRange($nic, 1, 36, "the NIC");
     checkRuleName($name);
     natpf($h, $vm, $nic, ["delete", $name]);

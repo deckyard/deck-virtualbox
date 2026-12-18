@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.27.0
+# pragma-jennifer-version: >=0.29.0
 
 # virtualbox - guest: guest properties and the guest's IP, commands and file
 # copies in the guest, and shared folders. Spliced into virtualbox.j via
@@ -13,7 +13,8 @@ def const IP_POLL_MS as int init 1000;
  * A guest account, for the commands and copies in the guest.
  *
  * @field username {string} the guest user
- * @field password {string} the user's password; it reaches `VBoxManage` through a named pipe, never the disk or its command line
+ * @field password {string} the user's password; it reaches `VBoxManage` through a named pipe, never
+ *   the disk or its command line
  */
 export def struct Credentials {
     username as string,
@@ -23,8 +24,10 @@ export def struct Credentials {
 /**
  * What a command in the guest did, from `guestRun`.
  *
- * @field status {string} `exited` (it ended by itself), `killed` (a signal ended it) or `abnormal` (the guest reports it ended abnormally)
- * @field exitCode {int} its exit code when `status` is `exited`: 0 to 93 as the program returned it, -1 for 94 or more (VBoxManage cannot pass those on); -1 for the other statuses
+ * @field status {string} `exited` (it ended by itself), `killed` (a signal ended it) or `abnormal`
+ *   (the guest reports it ended abnormally)
+ * @field exitCode {int} its exit code when `status` is `exited`: 0 to 93 as the program returned
+ *   it, -1 for 94 or more (VBoxManage cannot pass those on); -1 for the other statuses
  * @field stdout {string} its standard output
  * @field stderr {string} its error output
  */
@@ -46,7 +49,7 @@ export def struct GuestResult {
  * @return {string} its value, `""` when it is not set
  * @throws {VirtualboxError} kind "virtualbox" if an argument is unusable or VirtualBox refuses
  */
-export func guestProperty(h as Host, vm as string, key as string) {
+export func guestProperty(h as Host, vm as string, key as string) as string {
     checkVm($vm);
     checkPath($key, "the property");
     def out as string init call($h, ["guestproperty", "get", $vm, $key], "guestproperty get");
@@ -67,7 +70,7 @@ export func guestProperty(h as Host, vm as string, key as string) {
  * @param value {string} its value; use `unsetGuestProperty` to remove it
  * @throws {VirtualboxError} kind "virtualbox" if an argument is unusable or VirtualBox refuses
  */
-export func setGuestProperty(h as Host, vm as string, key as string, value as string) {
+export func setGuestProperty(h as Host, vm as string, key as string, value as string) as null {
     checkVm($vm);
     checkPath($key, "the property");
     checkText($value, "the property value");
@@ -82,7 +85,7 @@ export func setGuestProperty(h as Host, vm as string, key as string, value as st
  * @param key {string} the property
  * @throws {VirtualboxError} kind "virtualbox" if an argument is unusable or VirtualBox refuses
  */
-export func unsetGuestProperty(h as Host, vm as string, key as string) {
+export func unsetGuestProperty(h as Host, vm as string, key as string) as null {
     checkVm($vm);
     checkPath($key, "the property");
     call($h, ["guestproperty", "unset", $vm, $key], "guestproperty unset");
@@ -97,7 +100,7 @@ export func unsetGuestProperty(h as Host, vm as string, key as string) {
  * @return {string} the address, `""` before the guest reports one
  * @throws {VirtualboxError} kind "virtualbox" if an argument is unusable or VirtualBox refuses
  */
-export func guestIp(h as Host, vm as string, nic as int) {
+export func guestIp(h as Host, vm as string, nic as int) as string {
     checkRange($nic, 0, 35, "the guest interface");
     return guestProperty($h, $vm, "/VirtualBox/GuestInfo/Net/" + convert.toString($nic) + "/V4/IP");
 }
@@ -115,12 +118,13 @@ export func guestIp(h as Host, vm as string, nic as int) {
  * @param nic {int} the guest's network interface, from 0
  * @param timeoutMs {int} how long to wait, 1 to 86400000
  * @return {string} the address
- * @throws {VirtualboxError} kind "virtualbox" if an argument is unusable, VirtualBox refuses, or no address comes in time
+ * @throws {VirtualboxError} kind "virtualbox" if an argument is unusable, VirtualBox refuses, or no
+ *   address comes in time
  * @example
  *   virtualbox.start($vb, "web");
  *   def ip as string init virtualbox.waitForIp($vb, "web", 0, 120000);
  */
-export func waitForIp(h as Host, vm as string, nic as int, timeoutMs as int) {
+export func waitForIp(h as Host, vm as string, nic as int, timeoutMs as int) as string {
     checkRange($timeoutMs, 1, 86400000, "the timeout");
     def started as time.Time init time.now();
     def polling as Host init $h;
@@ -171,9 +175,10 @@ export func waitForIp(h as Host, vm as string, nic as int, timeoutMs as int) {
  * @param username {string} the guest user
  * @param password {string} the password
  * @return {Credentials} the account
- * @throws {VirtualboxError} kind "virtualbox" if the user is empty or starts with `-`, or either holds a control character
+ * @throws {VirtualboxError} kind "virtualbox" if the user is empty or starts with `-`, or either
+ *   holds a control character
  */
-export func credentials(username as string, password as string) {
+export func credentials(username as string, password as string) as Credentials {
     checkName($username, "the guest user");
     if (regex.matches(CONTROL, $password)) {
         fail("the guest password holds a control character");
@@ -197,12 +202,17 @@ export func credentials(username as string, password as string) {
  * @param account {Credentials} the guest account, from `credentials`
  * @param argv {list of string} the program, by its absolute path in the guest, and its arguments
  * @return {GuestResult} how it ended and its output
- * @throws {VirtualboxError} kind "virtualbox" if an argument is unusable, the host is remote, or `VBoxManage` cannot run the program (no Guest Additions, a wrong password, no such program)
+ * @throws {VirtualboxError} kind "virtualbox" if an argument is unusable, the host is remote, or
+ *   `VBoxManage` cannot run the program (no Guest Additions, a wrong password, no such program)
  * @example
  *   def r as virtualbox.GuestResult init virtualbox.guestRun($vb, "web",
  *       virtualbox.credentials("ada", $password), ["/usr/bin/uptime"]);
  */
-export func guestRun(h as Host, vm as string, account as Credentials, argv as list of string) {
+export func guestRun(
+    h as Host,
+    vm as string,
+    account as Credentials,
+    argv as list of string) as GuestResult {
     checkVm($vm);
     requireLocal($h, "guestRun");
     if (len($argv) == 0) {
@@ -273,14 +283,15 @@ func guestOutcome(r as os.Result, what as string) {
  * @param account {Credentials} the guest account
  * @param hostPath {string} the file on the host
  * @param guestPath {string} where it goes in the guest
- * @throws {VirtualboxError} kind "virtualbox" if an argument is unusable, the host is remote or the copy fails
+ * @throws {VirtualboxError} kind "virtualbox" if an argument is unusable, the host is remote or the
+ *   copy fails
  */
 export func copyTo(
     h as Host,
     vm as string,
     account as Credentials,
     hostPath as string,
-    guestPath as string) {
+    guestPath as string) as null {
     guestCopy($h, $vm, $account, "copyto", $hostPath, $guestPath);
 }
 
@@ -293,14 +304,15 @@ export func copyTo(
  * @param account {Credentials} the guest account
  * @param guestPath {string} the file in the guest
  * @param hostPath {string} where it goes on the host
- * @throws {VirtualboxError} kind "virtualbox" if an argument is unusable, the host is remote or the copy fails
+ * @throws {VirtualboxError} kind "virtualbox" if an argument is unusable, the host is remote or the
+ *   copy fails
  */
 export func copyFrom(
     h as Host,
     vm as string,
     account as Credentials,
     guestPath as string,
-    hostPath as string) {
+    hostPath as string) as null {
     guestCopy($h, $vm, $account, "copyfrom", $guestPath, $hostPath);
 }
 
@@ -313,7 +325,8 @@ export func copyFrom(
  * @param verb {string} `copyto` or `copyfrom`
  * @param source {string} the file to copy
  * @param target {string} where it goes
- * @throws {VirtualboxError} kind "virtualbox" if an argument is unusable, the host is remote or the copy fails
+ * @throws {VirtualboxError} kind "virtualbox" if an argument is unusable, the host is remote or the
+ *   copy fails
  */
 func guestCopy(
     h as Host,
@@ -358,7 +371,8 @@ func guestArgs(vm as string, verb as string, account as Credentials, file as str
  * touches the disk.
  *
  * @return {string} the directory
- * @throws {VirtualboxError} kind "virtualbox" if it cannot be made (named pipes need Linux, macOS or another Unix)
+ * @throws {VirtualboxError} kind "virtualbox" if it cannot be made (named pipes need Linux, macOS
+ *   or another Unix)
  */
 func passwordDir() {
     def dir as string init "";
@@ -443,7 +457,8 @@ func drainPipe(pipe as string) {
 func requireLocal(h as Host, what as string) {
     if (len($h.config.prefix) > 0) {
         fail($what +
-            " needs a local VBoxManage: over a command prefix the password would have to reach the remote host");
+            " needs a local VBoxManage: over a command prefix the password would have to reach " +
+            "the remote host");
     }
 }
 
@@ -457,7 +472,7 @@ func requireLocal(h as Host, what as string) {
  * @return {list of SharedFolder} the folders
  * @throws {VirtualboxError} kind "virtualbox" as `info`
  */
-export func sharedFolders(h as Host, vm as string) {
+export func sharedFolders(h as Host, vm as string) as list of SharedFolder {
     return info($h, $vm).sharedFolders;
 }
 
@@ -480,7 +495,7 @@ export func addSharedFolder(
     name as string,
     hostPath as string,
     readOnly as bool,
-    autoMount as bool) {
+    autoMount as bool) as null {
     checkVm($vm);
     checkName($name, "the folder name");
     checkPath($hostPath, "the host directory");
@@ -510,7 +525,7 @@ export func addSharedFolder(
  * @param name {string} the folder's name
  * @throws {VirtualboxError} kind "virtualbox" if an argument is unusable or VirtualBox refuses
  */
-export func removeSharedFolder(h as Host, vm as string, name as string) {
+export func removeSharedFolder(h as Host, vm as string, name as string) as null {
     checkVm($vm);
     checkName($name, "the folder name");
     call($h, ["sharedfolder", "remove", $vm, "--name", $name], "sharedfolder remove " + $vm);

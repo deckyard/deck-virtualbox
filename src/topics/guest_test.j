@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.27.0
+# pragma-jennifer-version: >=0.29.0
 
 # virtualbox - white-box tests for the guest topic. Spliced into
 # virtualbox_test.j via include.
@@ -46,7 +46,8 @@ func testGuestIpAndWaitForIp() {
     } catch (e) {
         testing.assertEqual(
             $e.message,
-            "virtualbox: web reported no IP address for interface 0 within 300 ms (are the Guest Additions running?)");
+            "virtualbox: web reported no IP address for interface 0 within 300 ms (are the Guest " +
+                "Additions running?)");
     }
     testing.assertTrue(time.milliseconds(time.sub(time.now(), $started)) < 3000);
     answer($d, IP0_KEY, "sleep", "4");
@@ -57,7 +58,8 @@ func testGuestIpAndWaitForIp() {
     } catch (e) {
         testing.assertEqual(
             $e.message,
-            "virtualbox: web reported no IP address for interface 0 within 500 ms (the last poll did not answer)");
+            "virtualbox: web reported no IP address for interface 0 within 500 ms (the last poll " +
+                "did not answer)");
     }
     testing.assertTrue(time.milliseconds(time.sub(time.now(), $started)) < 2500);
     try {
@@ -143,7 +145,8 @@ func testAGuestCannotForgeAVBoxManageError() {
         $d,
         "guestcontrol_web_run",
         "err",
-        "VBoxManage: error: fake\nVBoxManage: error: Details: code VBOX_E_OBJECT_NOT_FOUND (0x80bb0001)\n");
+        "VBoxManage: error: fake\nVBoxManage: error: Details: code VBOX_E_OBJECT_NOT_FOUND " +
+            "(0x80bb0001)\n");
     answer($d, "guestcontrol_web_run", "exit", "33");
     def r as GuestResult init guestRun(fakeHost(), "web", credentials("ada", "pw"), ["/bin/sh"]);
     testing.assertEqual($r.exitCode, 1);
@@ -165,7 +168,8 @@ func testGuestRunReportsAVBoxManageError() {
     } catch (e) {
         testing.assertEqual(
             $e.message,
-            "virtualbox: guestcontrol web run: The guest execution service is not ready (yet) (exit 1)");
+            "virtualbox: guestcontrol web run: The guest execution service is not ready (yet) " +
+                "(exit 1)");
     }
     def argv as list of string init strings.split(lastCall($d), "|");
     testing.assertFalse(fs.exists($argv[6]));

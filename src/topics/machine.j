@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.27.0
+# pragma-jennifer-version: >=0.29.0
 
 # virtualbox - machine: one machine's details, creating, registering and
 # deleting machines, their settings, NICs, storage controllers and disks.
@@ -38,11 +38,13 @@ def const FIRMWARE as list of string init ["bios", "efi", "efi32", "efi64"];
  * A network adapter of a machine.
  *
  * @field index {int} its slot, from 1
- * @field attachment {string} in lower case: `nat`, `bridged`, `hostonly`, `intnet`, `natnetwork`, `hostonlynetwork`, `generic`, `cloud`, `null`
+ * @field attachment {string} in lower case: `nat`, `bridged`, `hostonly`, `intnet`, `natnetwork`,
+ *   `hostonlynetwork`, `generic`, `cloud`, `null`
  * @field model {string} the emulated card, such as `82540EM` or `virtio`
  * @field mac {string} its MAC address, 12 hex digits
  * @field connected {bool} whether its cable is connected
- * @field network {string} what it is attached to: the host interface (bridged, host-only), the internal or NAT network's name; `""` for NAT
+ * @field network {string} what it is attached to: the host interface (bridged, host-only), the
+ *   internal or NAT network's name; `""` for NAT
  */
 export def struct Nic {
     index as int,
@@ -109,7 +111,8 @@ export def struct Attachment {
  *
  * @field name {string} its name in the guest
  * @field hostPath {string} the host directory
- * @field scope {string} `machine` (in the machine's settings), `transient` (until the machine stops) or `global` (every machine)
+ * @field scope {string} `machine` (in the machine's settings), `transient` (until the machine
+ *   stops) or `global` (every machine)
  */
 export def struct SharedFolder {
     name as string,
@@ -136,7 +139,8 @@ export def struct SharedFolder {
  * @field controllers {list of Controller} its storage controllers
  * @field attachments {list of Attachment} what is attached to them
  * @field sharedFolders {list of SharedFolder} its shared folders
- * @field raw {map of string to string} every `showvminfo --machinereadable` value, for the fields not read here (a repeated key keeps its first value)
+ * @field raw {map of string to string} every `showvminfo --machinereadable` value, for the fields
+ *   not read here (a repeated key keeps its first value)
  */
 export def struct VmInfo {
     name as string,
@@ -165,12 +169,13 @@ export def struct VmInfo {
  * @param h {Host} the host
  * @param vm {string} the machine's name or UUID
  * @return {VmInfo} the details
- * @throws {VirtualboxError} kind "virtualbox" if the name is unusable or the machine is not found (`VBOX_E_OBJECT_NOT_FOUND`)
+ * @throws {VirtualboxError} kind "virtualbox" if the name is unusable or the machine is not found
+ *   (`VBOX_E_OBJECT_NOT_FOUND`)
  * @example
  *   def i as virtualbox.VmInfo init virtualbox.info($vb, "web");
  *   io.printf("%s: %s, %d MiB\n", $i.name, $i.state, $i.memoryMb);
  */
-export func info(h as Host, vm as string) {
+export func info(h as Host, vm as string) as VmInfo {
     checkVm($vm);
     return vmInfoFrom(call($h, ["showvminfo", $vm, "--machinereadable"], "showvminfo " + $vm));
 }
@@ -183,7 +188,7 @@ export func info(h as Host, vm as string) {
  * @return {string} the state
  * @throws {VirtualboxError} kind "virtualbox" as `info`
  */
-export func state(h as Host, vm as string) {
+export func state(h as Host, vm as string) as string {
     checkVm($vm);
     return stateFrom(call($h, ["showvminfo", $vm, "--machinereadable"], "showvminfo " + $vm));
 }
@@ -400,7 +405,7 @@ func foldersFrom(m as map of string to string) {
  * @example
  *   def id as string init virtualbox.create($vb, "web", "Ubuntu_64");
  */
-export func create(h as Host, name as string, osType as string) {
+export func create(h as Host, name as string, osType as string) as string {
     return createVm($h, $name, $osType, "");
 }
 
@@ -414,7 +419,7 @@ export func create(h as Host, name as string, osType as string) {
  * @return {string} its UUID
  * @throws {VirtualboxError} kind "virtualbox" if an argument is unusable or VirtualBox refuses
  */
-export func createIn(h as Host, name as string, osType as string, baseFolder as string) {
+export func createIn(h as Host, name as string, osType as string, baseFolder as string) as string {
     checkPath($baseFolder, "the base folder");
     return createVm($h, $name, $osType, $baseFolder);
 }
@@ -427,7 +432,8 @@ export func createIn(h as Host, name as string, osType as string, baseFolder as 
  * @param osType {string} its guest OS type id
  * @param baseFolder {string} the base folder, `""` for VirtualBox's default
  * @return {string} the UUID
- * @throws {VirtualboxError} kind "virtualbox" if an argument is unusable, VirtualBox refuses or prints no UUID
+ * @throws {VirtualboxError} kind "virtualbox" if an argument is unusable, VirtualBox refuses or
+ *   prints no UUID
  */
 func createVm(h as Host, name as string, osType as string, baseFolder as string) {
     checkName($name, "the machine name");
@@ -474,7 +480,7 @@ func printedUuid(out as string, what as string) {
  * @param settingsFile {string} the machine's `.vbox` file
  * @throws {VirtualboxError} kind "virtualbox" if the path is unusable or VirtualBox refuses
  */
-export func register(h as Host, settingsFile as string) {
+export func register(h as Host, settingsFile as string) as null {
     checkPath($settingsFile, "the settings file");
     call($h, ["registervm", $settingsFile], "registervm");
 }
@@ -486,7 +492,7 @@ export func register(h as Host, settingsFile as string) {
  * @param vm {string} the machine's name or UUID
  * @throws {VirtualboxError} kind "virtualbox" if the name is unusable or VirtualBox refuses
  */
-export func unregister(h as Host, vm as string) {
+export func unregister(h as Host, vm as string) as null {
     checkVm($vm);
     call($h, ["unregistervm", $vm], "unregistervm " + $vm);
 }
@@ -499,7 +505,7 @@ export func unregister(h as Host, vm as string) {
  * @param vm {string} the machine's name or UUID
  * @throws {VirtualboxError} kind "virtualbox" if the name is unusable or VirtualBox refuses
  */
-export func delete(h as Host, vm as string) {
+export func delete(h as Host, vm as string) as null {
     checkVm($vm);
     call($h, ["unregistervm", $vm, "--delete"], "unregistervm " + $vm);
 }
@@ -529,7 +535,7 @@ func modify(h as Host, vm as string, args as list of string) {
  * @param cpus {int} processors, 1 to 64
  * @throws {VirtualboxError} kind "virtualbox" if the count is out of range or VirtualBox refuses
  */
-export func setCpus(h as Host, vm as string, cpus as int) {
+export func setCpus(h as Host, vm as string, cpus as int) as null {
     checkRange($cpus, 1, 64, "the processor count");
     modify($h, $vm, ["--cpus", convert.toString($cpus)]);
 }
@@ -542,7 +548,7 @@ export func setCpus(h as Host, vm as string, cpus as int) {
  * @param memoryMb {int} MiB, 4 to 2097152
  * @throws {VirtualboxError} kind "virtualbox" if the size is out of range or VirtualBox refuses
  */
-export func setMemory(h as Host, vm as string, memoryMb as int) {
+export func setMemory(h as Host, vm as string, memoryMb as int) as null {
     checkRange($memoryMb, 4, 2097152, "the memory size");
     modify($h, $vm, ["--memory", convert.toString($memoryMb)]);
 }
@@ -553,9 +559,10 @@ export func setMemory(h as Host, vm as string, memoryMb as int) {
  * @param h {Host} the host
  * @param vm {string} the machine's name or UUID
  * @param firmware {string} `bios`, `efi`, `efi32` or `efi64`
- * @throws {VirtualboxError} kind "virtualbox" if the firmware is not one of these or VirtualBox refuses
+ * @throws {VirtualboxError} kind "virtualbox" if the firmware is not one of these or VirtualBox
+ *   refuses
  */
-export func setFirmware(h as Host, vm as string, firmware as string) {
+export func setFirmware(h as Host, vm as string, firmware as string) as null {
     checkChoice($firmware, FIRMWARE, "the firmware");
     modify($h, $vm, ["--firmware", $firmware]);
 }
@@ -566,13 +573,21 @@ export func setFirmware(h as Host, vm as string, firmware as string) {
  * @param h {Host} the host
  * @param vm {string} the machine's name or UUID
  * @param index {int} the adapter's slot, 1 to 36 (more than 8 needs the ICH9 chipset)
- * @param attachment {string} `nat`, `bridged`, `hostonly`, `intnet`, `natnetwork`, `null` (a cable to nowhere) or `none` (no adapter)
- * @param network {string} the host interface for `bridged` and `hostonly`, the network's name for `intnet` and `natnetwork`; `""` for the others
- * @throws {VirtualboxError} kind "virtualbox" if the slot, attachment or network is unusable or VirtualBox refuses
+ * @param attachment {string} `nat`, `bridged`, `hostonly`, `intnet`, `natnetwork`, `null` (a cable
+ *   to nowhere) or `none` (no adapter)
+ * @param network {string} the host interface for `bridged` and `hostonly`, the network's name for
+ *   `intnet` and `natnetwork`; `""` for the others
+ * @throws {VirtualboxError} kind "virtualbox" if the slot, attachment or network is unusable or
+ *   VirtualBox refuses
  * @example
  *   virtualbox.setNic($vb, "web", 1, "bridged", "eth0");
  */
-export func setNic(h as Host, vm as string, index as int, attachment as string, network as string) {
+export func setNic(
+    h as Host,
+    vm as string,
+    index as int,
+    attachment as string,
+    network as string) as null {
     checkRange($index, 1, 36, "the NIC slot");
     checkChoice($attachment, ATTACHMENTS, "the attachment");
     def n as string init convert.toString($index);
@@ -608,7 +623,7 @@ export func setNic(h as Host, vm as string, index as int, attachment as string, 
  * @param bus {string} `ide`, `sata`, `scsi`, `floppy`, `sas`, `usb`, `pcie` (NVMe) or `virtio`
  * @throws {VirtualboxError} kind "virtualbox" if the name or bus is unusable or VirtualBox refuses
  */
-export func addController(h as Host, vm as string, name as string, bus as string) {
+export func addController(h as Host, vm as string, name as string, bus as string) as null {
     checkVm($vm);
     checkName($name, "the controller name");
     checkChoice($bus, BUSES, "the bus");
@@ -623,7 +638,9 @@ export func addController(h as Host, vm as string, name as string, bus as string
  * @param controller {string} the controller's name
  * @param port {int} the port, from 0
  * @param device {int} the device on the port, from 0 (IDE has 0 and 1)
- * @param path {string} the disk image (`.vdi`, `.vmdk`, `.vhd`) or a disk's UUID; a file named like one of VBoxManage's keywords (`none`, `emptydrive`, `additions`, `iscsi`, `host:...`) needs a `./`
+ * @param path {string} the disk image (`.vdi`, `.vmdk`, `.vhd`) or a disk's UUID; a file named like
+ *   one of VBoxManage's keywords (`none`, `emptydrive`, `additions`, `iscsi`, `host:...`) needs a
+ *   `./`
  * @throws {VirtualboxError} kind "virtualbox" if an argument is unusable or VirtualBox refuses
  */
 export func attachDisk(
@@ -632,7 +649,7 @@ export func attachDisk(
     controller as string,
     port as int,
     device as int,
-    path as string) {
+    path as string) as null {
     checkMedium($path, "the disk", false);
     attach($h, $vm, $controller, $port, $device, "hdd", $path);
 }
@@ -645,7 +662,8 @@ export func attachDisk(
  * @param controller {string} the controller's name
  * @param port {int} the port, from 0
  * @param device {int} the device on the port, from 0
- * @param path {string} the `.iso` file, or `emptydrive` for a drive with no disc; a file named like another VBoxManage keyword (`none`, `additions`, `iscsi`, `host:...`) needs a `./`
+ * @param path {string} the `.iso` file, or `emptydrive` for a drive with no disc; a file named like
+ *   another VBoxManage keyword (`none`, `additions`, `iscsi`, `host:...`) needs a `./`
  * @throws {VirtualboxError} kind "virtualbox" if an argument is unusable or VirtualBox refuses
  */
 export func attachDvd(
@@ -654,7 +672,7 @@ export func attachDvd(
     controller as string,
     port as int,
     device as int,
-    path as string) {
+    path as string) as null {
     checkMedium($path, "the disc image", true);
     attach($h, $vm, $controller, $port, $device, "dvddrive", $path);
 }
@@ -669,7 +687,12 @@ export func attachDvd(
  * @param device {int} the device on the port
  * @throws {VirtualboxError} kind "virtualbox" if an argument is unusable or VirtualBox refuses
  */
-export func detach(h as Host, vm as string, controller as string, port as int, device as int) {
+export func detach(
+    h as Host,
+    vm as string,
+    controller as string,
+    port as int,
+    device as int) as null {
     checkVm($vm);
     checkName($controller, "the controller name");
     checkRange($port, 0, 1000, "the port");
@@ -764,11 +787,12 @@ func attach(
  * @param path {string} the new file, ending in `.vdi`
  * @param sizeMb {int} its size in MiB, 1 to 67108864 (64 TiB)
  * @return {string} the new disk's UUID
- * @throws {VirtualboxError} kind "virtualbox" if the path or size is unusable or VirtualBox refuses (the file exists)
+ * @throws {VirtualboxError} kind "virtualbox" if the path or size is unusable or VirtualBox refuses
+ *   (the file exists)
  * @example
  *   virtualbox.createDisk($vb, "/srv/vms/web/web.vdi", 20480);
  */
-export func createDisk(h as Host, path as string, sizeMb as int) {
+export func createDisk(h as Host, path as string, sizeMb as int) as string {
     checkPath($path, "the disk file");
     if (not strings.endsWith(strings.lower($path), ".vdi")) {
         fail("the disk file must end in .vdi, got " + shown($path));

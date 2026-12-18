@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.27.0
+# pragma-jennifer-version: >=0.29.0
 
 # virtualbox - white-box tests for the power topic. Spliced into
 # virtualbox_test.j via include.
@@ -43,8 +43,10 @@ func testAStartThatVirtualBoxRefuses() {
         $d,
         "startvm_web",
         "err",
-        "VBoxManage: error: The machine 'web' is already locked by a session (or being locked or unlocked)\n" +
-            "VBoxManage: error: Details: code VBOX_E_INVALID_OBJECT_STATE (0x80bb0007), component MachineWrap, interface IMachine\n");
+        "VBoxManage: error: The machine 'web' is already locked by a session (or being locked or " +
+            "unlocked)\n" +
+            "VBoxManage: error: Details: code VBOX_E_INVALID_OBJECT_STATE (0x80bb0007), " +
+            "component MachineWrap, interface IMachine\n");
     try {
         start(fakeHost(), "web");
         missed("locked");

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.27.0
+# pragma-jennifer-version: >=0.29.0
 
 # virtualbox - inventory: what the host has, from `VBoxManage list`. Spliced
 # into virtualbox.j via include.
@@ -126,7 +126,7 @@ export def struct HostInfo {
  *       io.printf("%s %s\n", $m.uuid, $m.name);
  *   }
  */
-export func vms(h as Host) {
+export func vms(h as Host) as list of Vm {
     return vmLines(call($h, ["list", "vms"], "list vms"));
 }
 
@@ -137,7 +137,7 @@ export func vms(h as Host) {
  * @return {list of Vm} the machines
  * @throws {VirtualboxError} kind "virtualbox" if `VBoxManage` fails
  */
-export func runningVms(h as Host) {
+export func runningVms(h as Host) as list of Vm {
     return vmLines(call($h, ["list", "runningvms"], "list runningvms"));
 }
 
@@ -149,7 +149,7 @@ export func runningVms(h as Host) {
  * @return {bool} whether it is
  * @throws {VirtualboxError} kind "virtualbox" if the name is unusable or `VBoxManage` fails
  */
-export func hasVm(h as Host, vm as string) {
+export func hasVm(h as Host, vm as string) as bool {
     checkVm($vm);
     for (def m in vms($h)) {
         if ($m.name == $vm or strings.lower($m.uuid) == strings.lower($vm)) {
@@ -183,7 +183,7 @@ func vmLines(out as string) {
  * @return {list of OsType} the types
  * @throws {VirtualboxError} kind "virtualbox" if `VBoxManage` fails
  */
-export func osTypes(h as Host) {
+export func osTypes(h as Host) as list of OsType {
     def out as list of OsType init [];
     for (def b in blocks(call($h, ["list", "--long", "ostypes"], "list ostypes"))) {
         if (field($b, "ID") == "") {
@@ -207,7 +207,7 @@ export func osTypes(h as Host) {
  * @return {list of Medium} the disks
  * @throws {VirtualboxError} kind "virtualbox" if `VBoxManage` fails
  */
-export func hdds(h as Host) {
+export func hdds(h as Host) as list of Medium {
     def out as list of Medium init [];
     for (def b in blocks(call($h, ["list", "hdds"], "list hdds"))) {
         if (field($b, "UUID") == "") {
@@ -233,7 +233,7 @@ export func hdds(h as Host) {
  * @return {list of HostOnlyIf} the interfaces
  * @throws {VirtualboxError} kind "virtualbox" if `VBoxManage` fails
  */
-export func hostOnlyIfs(h as Host) {
+export func hostOnlyIfs(h as Host) as list of HostOnlyIf {
     def out as list of HostOnlyIf init [];
     for (def b in blocks(call($h, ["list", "hostonlyifs"], "list hostonlyifs"))) {
         if (field($b, "Name") == "") {
@@ -258,7 +258,7 @@ export func hostOnlyIfs(h as Host) {
  * @return {list of NatNet} the networks
  * @throws {VirtualboxError} kind "virtualbox" if `VBoxManage` fails
  */
-export func natNets(h as Host) {
+export func natNets(h as Host) as list of NatNet {
     def out as list of NatNet init [];
     for (def b in blocks(call($h, ["list", "--long", "natnets"], "list natnets"))) {
         if (field($b, "Name") == "") {
@@ -283,7 +283,7 @@ export func natNets(h as Host) {
  * @return {HostInfo} the host's description
  * @throws {VirtualboxError} kind "virtualbox" if `VBoxManage` fails
  */
-export func hostInfo(h as Host) {
+export func hostInfo(h as Host) as HostInfo {
     def all as map of string to string init {};
     for (def b in blocks(call($h, ["list", "hostinfo"], "list hostinfo"))) {
         for (def k in maps.keys($b)) {
