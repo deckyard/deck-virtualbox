@@ -10,6 +10,7 @@
 - [Machines](machines.md)
 - [The guest](guest.md)
 - [Remote hosts and safety](remote.md)
+- [Errors](errors.md)
 
 # Reference
 
