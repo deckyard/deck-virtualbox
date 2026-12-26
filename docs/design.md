@@ -20,7 +20,10 @@ Not in scope:
   deck. Capabilities are per deck, and one deck with both backends would make
   every consumer grant both `exec` and `net`.
 - **VirtualBox before 7.** `open` refuses an older major version.
-- **Windows™ hosts over a prefix.** Their shells do not take POSIX quoting.
+- **Windows™ hosts over ssh.** Their shells do not take POSIX quoting.
+- **Other remote transports.** A command prefix other than `ssh` (a
+  wrapper, `sudo`, `docker exec`) is not run; a `sudo` goes into a remote
+  wrapper named with `withBinary`.
 - **`jennifer-tiny`.** It has no `exec` capability.
 
 ## Decisions
@@ -28,12 +31,29 @@ Not in scope:
 - **The CLI, never a shell.** `VBoxManage` runs from an argument list through
   `os.spawn`, with `LC_ALL=C.UTF-8` so its output is not translated. Exit
   code 127 means the program is missing.
-- **Remote hosts through a command prefix.** `remote` runs `VBoxManage` under
-  a prefix such as `["ssh", "user@host"]`. `ssh` joins its arguments into one
-  remote shell command, so every argument after the prefix is quoted for
-  POSIX `sh`; `\` and `!` are refused because fish and csh read them inside
-  single quotes. A prefix must hand one command line to a shell, as `ssh`
-  does.
+- **Remote hosts through `@deckyard/ssh`.** `remoteHost` takes an
+  `ssh.Host`, and every call over it is one `ssh.run` of
+  `env LC_ALL=C.UTF-8 VBoxManage ...`, so quoting, `BatchMode=yes`, strict
+  host keys, jump hosts, ControlMaster sockets, output caps and the stop at
+  the deadline are the ssh deck's. The call's deadline replaces the host's
+  own, so `withTimeout` and `withLongTimeout` mean the same on both
+  backends.
+- **`remote` maps a prefix, strictly.** It takes `["ssh", options...,
+  "[user@]host"]` with only the options that map to an `ssh.Host`
+  (`-p`, `-i`, `-J`, `-l`, `-F`, `-o KEY=VALUE`), each once and in the
+  separate form, and refuses everything else: another program, another
+  option, a joined form, words after the host, a user named twice, a
+  `BatchMode` other than `yes` or a host-key policy other than `yes` and
+  `accept-new`. Guessing what a wrapper or an unknown option does would
+  hand the caller a different command than the one written.
+- **Errors keep this deck's kind.** A word the ssh deck cannot quote is
+  refused before anything runs, with this deck's message. An `SshError` is
+  thrown as a `VirtualboxError`: reason `"ssh"` (exit code 255) when
+  OpenSSH itself failed, `""` for a refused host, a missing `ssh` or output
+  that is not UTF-8. The deadline is reason `"timeout"`, as for a local
+  call, because the deadline is this deck's setting and `waitForIp` and
+  callers tell it apart by that reason. The output cap stays kind
+  `"limit"`, with this deck's wording; other kinds pass on unchanged.
 - **Version check once.** `open` runs `VBoxManage --version`, takes the last
   line that looks like a version (a kernel-driver warning can come first) and
   refuses a major below `MIN_MAJOR` (7).
@@ -49,11 +69,12 @@ Not in scope:
   (1 hour); both are settable (`withTimeout`, `withLongTimeout`). At the
   deadline the process gets SIGTERM, which VBoxManage traps to cancel its
   operation, then a 5 s grace; a process still running after that is
-  reported with its pid, since it cannot be killed harder or released.
+  reported with its pid, since it cannot be killed harder or released. A
+  cancelled task stops its process the same way.
 - **Guest passwords never on the command line or disk.** `--password` would
   show in `ps`, so the password goes through `--passwordfile` pointed at a
   named pipe (mode 0600) in a private temporary directory, written by a task
-  and drained and removed afterwards. These verbs are refused over a prefix,
+  and drained and removed afterwards. These verbs are refused over ssh,
   because the pipe would have to exist on the remote host.
 - **Guest results are data.** `guestRun` tells a failure of `VBoxManage` from
   the guest program's own result by exit code only, never by stderr, so a
@@ -66,8 +87,8 @@ Not in scope:
 ## Errors
 
 - Every error of kind `"virtualbox"` is a `VirtualboxError`: `reason` is
-  `"exit"` (VBoxManage ran and failed), `"timeout"` (the deadline passed) or
-  `""` (a check before the call, a program that cannot run, unreadable
+  `"exit"` (VBoxManage ran and failed), `"timeout"` (the deadline passed, or
+  `waitForIp` ran out), `"ssh"` (OpenSSH failed) or `""` (a check before the call, a program that cannot run, unreadable
   output); `code` is the `VBOX_E_*`, `E_*` or `NS_ERROR_*` code VBoxManage
   named; `exitCode` its exit code when `reason` is `"exit"`.
 - The message quotes the first meaningful `VBoxManage: error:` line and ends
@@ -91,33 +112,47 @@ Not in scope:
 - Text from VBoxManage in an error message is cut to 300 characters, with
   control characters and the bidirectional controls that reorder a terminal
   line replaced.
-- A deadline over `ssh` ends the local client only; the remote VBoxManage
-  and any operation it started inside VirtualBox may run on.
+- A deadline over ssh ends the local client only (SIGTERM, then SIGKILL, no
+  grace period); the remote VBoxManage and any operation it started inside
+  VirtualBox may run on. Output over ssh is also held to the host's output
+  cap (16 MiB by default).
 
 ## Testing and validation
 
-- `src/virtualbox_test.j` includes the seven topic overlays (65 tests). They
+- `src/virtualbox_test.j` includes the seven topic overlays (78 tests). They
   run a fake `VBoxManage` (a POSIX sh script) that logs its arguments and
   answers from canned output, exit code and delay files, records the password
   it was handed and its mode, and can ignore SIGTERM to test the grace
   period.
+- Remote calls run through a fake `ssh` (POSIX sh) that logs its arguments
+  and hands the command line to a real `sh -c`, or replays exit 255: words
+  awkward to a shell (quotes, expansions, operators, globs, white space, text
+  outside ASCII) reach the fake `VBoxManage` unchanged. The prefix mapping,
+  every refusal, the error rewraps, the deadline, the cap and a control
+  socket have their own tests.
 - The fixtures live in `src/topics/fixtures/vbox_test.j` as constants, because
   the publish gate runs the overlays from a copy of `src/` alone.
 - The canned output follows the VBoxManage 7.0.6 and 7.1.4 sources (checked
   2026-11-13), not recordings: no VirtualBox host was available.
-- Not covered: a run against a real VirtualBox host, and a real `ssh` prefix.
+- Not covered: a run against a real VirtualBox host, and a real `ssh` (the
+  ssh deck's own gate runs one against `sshd`).
 
 ## Known limitations and open questions
 
 - The parsers should be checked against a real host before 1.0.
-- Guest-password verbs over a prefix are not supported in this version.
+- Guest-password verbs over ssh are not supported in this version.
 - A process that ignores SIGTERM past the grace period is left running.
+
+## Dependencies on other decks
+
+- `@deckyard/ssh` `^0.1.0`: `Host`, `checkHost`, `run`, `commandFor`,
+  `quote`, `SshError`.
 
 ## Dependencies on the interpreter
 
-- Floor `jennifer >=0.29.0`, for the declared return types of the exported
-  functions; the default binary (capability `exec`). The tests use
-  `strings.replicate`, new in 0.27.0.
+- Floor `jennifer >=0.31.0`, the ssh deck's floor; the default binary
+  (capability `exec`). The exported functions declare return types (0.29.0),
+  the tests use `strings.replicate` (0.27.0).
 - `os.spawn` and `os.kill`, `fs.mkfifo` and private temporary directories,
   tasks for the password writer.
 - Thrown structs classified by kind (`jennifer` `6abf345`, the error-struct

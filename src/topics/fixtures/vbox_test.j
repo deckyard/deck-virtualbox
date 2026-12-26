@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 # virtualbox - the test fixtures, kept in src/ because jvc runs the overlays
 # from a copy of src/ alone. Each is a file's lines, joined with "\n" to
@@ -52,6 +52,31 @@ def const FAKE_VBOXMANAGE as list of string init [
     '[ -e "$dir/$best.err" ] && cat "$dir/$best.err" >&2',
     'if [ -e "$dir/$best.exit" ]; then exit "$(cat "$dir/$best.exit")"; fi',
     'exit 0',
+    ''
+];
+
+/**
+ * The stand-in for ssh (POSIX sh); `fakeSsh` writes it out. It appends its
+ * arguments, one per line and then a `----` line, to
+ * $FAKE_VBOX_DIR/ssh-argv.log. With ssh.exit in that directory it prints
+ * ssh.err to stderr and exits with that code; otherwise it hands the command
+ * line after `--` and the destination to `sh -c`, as sshd hands it to a
+ * login shell.
+ */
+def const FAKE_SSH as list of string init [
+    '#!/bin/sh',
+    '# SPDX-License-Identifier: LGPL-3.0-only',
+    '# SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>',
+    '# A stand-in for ssh in the tests of @deckyard/virtualbox.',
+    'dir="${FAKE_VBOX_DIR:?FAKE_VBOX_DIR is not set}"',
+    'for a in "$@"; do printf "%s\n" "$a"; done >>"$dir/ssh-argv.log"',
+    'printf -- "----\n" >>"$dir/ssh-argv.log"',
+    'if [ -e "$dir/ssh.exit" ]; then',
+    '    if [ -e "$dir/ssh.err" ]; then cat "$dir/ssh.err" >&2; fi',
+    '    exit "$(cat "$dir/ssh.exit")"',
+    'fi',
+    'while [ $# -gt 0 ] && [ "$1" != "--" ]; do shift; done',
+    'exec sh -c "$3"',
     ''
 ];
 

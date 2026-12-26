@@ -1,28 +1,42 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 # virtualbox - power: starting, stopping, pausing and saving machines, and
 # NAT port forwards. Spliced into virtualbox.j via include.
 
-# the ways startWith starts a machine
+# the ways a machine starts
 def const START_MODES as list of string init ["headless", "gui", "separate"];
 
 # the states in which a machine takes controlvm, not modifyvm
 def const LIVE_STATES as list of string init ["running", "paused"];
 
 /**
- * Start a machine without a window, as a server does.
+ * How `start` starts a machine.
+ *
+ * @field mode {string} `headless` (no window, the default), `gui` (a window) or `separate`
+ *   (headless, with a window that may be closed)
+ */
+export def struct StartOptions {
+    mode as string init "headless"
+};
+
+/**
+ * Start a machine, without a window unless the options say otherwise.
  *
  * @param h {Host} the host
  * @param vm {string} the machine's name or UUID
- * @throws {VirtualboxError} kind "virtualbox" if the name is unusable or VirtualBox refuses
+ * @param opts? {StartOptions} the mode; left out, `headless`
+ * @throws {VirtualboxError} kind "virtualbox" if the name or mode is unusable or VirtualBox refuses
  *   (already running, `VBOX_E_INVALID_OBJECT_STATE`)
  * @example
  *   virtualbox.start($vb, "web");
+ *   virtualbox.start($vb, "desk", virtualbox.StartOptions{mode: "gui"});
  */
-export func start(h as Host, vm as string) as null {
-    startWith($h, $vm, "headless");
+export func start(h as Host, vm as string, opts? as StartOptions) as null {
+    checkVm($vm);
+    checkChoice($opts.mode, START_MODES, "the start mode");
+    call($h, ["startvm", $vm, "--type", $opts.mode], "startvm " + $vm);
 }
 
 /**
@@ -33,11 +47,10 @@ export func start(h as Host, vm as string) as null {
  * @param mode {string} `headless` (no window), `gui` (a window) or `separate` (headless, with a
  *   window that may be closed)
  * @throws {VirtualboxError} kind "virtualbox" if the name or mode is unusable or VirtualBox refuses
+ * @deprecated use `virtualbox.start` with `virtualbox.StartOptions`; removed in 0.4.0
  */
 export func startWith(h as Host, vm as string, mode as string) as null {
-    checkVm($vm);
-    checkChoice($mode, START_MODES, "the start mode");
-    call($h, ["startvm", $vm, "--type", $mode], "startvm " + $vm);
+    start($h, $vm, StartOptions{mode: $mode});
 }
 
 /**

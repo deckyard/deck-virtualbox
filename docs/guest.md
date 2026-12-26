@@ -73,8 +73,8 @@ named pipe (mode 0600, in a private directory) that the deck writes the
 password into: it never touches the disk, and the directory is removed when
 the call returns. `--password` would put it on the command line, where every
 user of the host can read it with `ps`. For the same reason these three calls
-are refused over a command prefix: the password would have to reach the
-remote host.
+are refused over ssh: the password would have to reach the remote
+host.
 
 ## Shared folders
 

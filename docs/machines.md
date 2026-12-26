@@ -69,7 +69,7 @@ virtualbox.acpiShutdown($vb, "web");       # ask the guest to shut down
 virtualbox.powerOff($vb, "web");           # or pull the plug
 ```
 
-`startWith($vb, "web", "gui")` opens a window. `pause`, `resume`, `reset`
+`start($vb, "web", StartOptions{mode: "gui"})` opens a window. `pause`, `resume`, `reset`
 and `saveState` do what the VirtualBox menu does. `acpiShutdown` returns at
 once; poll `state` until it reads `poweroff`.
 

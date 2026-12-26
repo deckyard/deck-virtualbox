@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 # virtualbox - white-box tests for the power topic. Spliced into
 # virtualbox_test.j via include.
@@ -9,7 +9,8 @@ func testStartAndControl() {
     def d as string init fakeDir();
     defer fs.removeAll($d);
     start(fakeHost(), "web");
-    startWith(fakeHost(), "web", "gui");
+    start(fakeHost(), "web", StartOptions{mode: "gui"});
+    startWith(fakeHost(), "web", "separate");
     powerOff(fakeHost(), "web");
     acpiShutdown(fakeHost(), "web");
     pause(fakeHost(), "web");
@@ -18,11 +19,12 @@ func testStartAndControl() {
     saveState(fakeHost(), "web");
     testing.assertEqual(
         strings.join(calls($d), ";"),
-        "startvm|web|--type|headless;startvm|web|--type|gui;controlvm|web|poweroff;" +
+        "startvm|web|--type|headless;startvm|web|--type|gui;startvm|web|--type|separate;" +
+            "controlvm|web|poweroff;" +
             "controlvm|web|acpipowerbutton;controlvm|web|pause;controlvm|web|resume;" +
             "controlvm|web|reset;controlvm|web|savestate");
     try {
-        startWith(fakeHost(), "web", "sdl");
+        start(fakeHost(), "web", StartOptions{mode: "sdl"});
         missed("sdl");
     } catch (e) {
         testing.assertContains($e.message, "the start mode must be one of headless, gui, separate");

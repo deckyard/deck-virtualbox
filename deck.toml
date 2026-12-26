@@ -1,6 +1,6 @@
 [package]
 name = "@deckyard/virtualbox"
-version = "0.2.0"
+version = "0.3.0"
 description = "Oracle VirtualBox 7 through VBoxManage: inventories, VM lifecycle, power, snapshots, clones, OVA import and export, guest control"
 license = "LGPL-3.0-only"
 authors = ["mplx <mplx@jennifer-lang.dev>"]
@@ -17,4 +17,8 @@ manual = "https://deckyard.github.io/deck-virtualbox/"
 
 # Only the default binary: `jennifer-tiny` has no `exec` capability.
 [engines]
-jennifer = ">=0.29.0"
+jennifer = ">=0.31.0"
+
+# A remote host's arguments are quoted for its shell by the ssh deck.
+[decks]
+"@deckyard/ssh" = "^0.1.0"

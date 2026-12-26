@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 # virtualbox - guest: guest properties and the guest's IP, commands and file
 # copies in the guest, and shared folders. Spliced into virtualbox.j via
@@ -119,7 +119,7 @@ export func guestIp(h as Host, vm as string, nic as int) as string {
  * @param timeoutMs {int} how long to wait, 1 to 86400000
  * @return {string} the address
  * @throws {VirtualboxError} kind "virtualbox" if an argument is unusable, VirtualBox refuses, or no
- *   address comes in time
+ *   address comes in time (reason "timeout")
  * @example
  *   virtualbox.start($vb, "web");
  *   def ip as string init virtualbox.waitForIp($vb, "web", 0, 120000);
@@ -131,9 +131,7 @@ export func waitForIp(h as Host, vm as string, nic as int, timeoutMs as int) as 
     while (true) {
         def left as int init $timeoutMs - time.milliseconds(time.sub(time.now(), $started));
         if ($left <= 0) {
-            fail($vm + " reported no IP address for interface " + convert.toString($nic) +
-                " within " +
-                convert.toString($timeoutMs) + " ms (are the Guest Additions running?)");
+            noAddress($vm, $nic, $timeoutMs, "are the Guest Additions running?");
         }
         $polling.config.timeoutMs = $h.config.timeoutMs;
         if ($left < $polling.config.timeoutMs) {
@@ -148,9 +146,7 @@ export func waitForIp(h as Host, vm as string, nic as int, timeoutMs as int) as 
                 $polling.config.timeoutMs == $h.config.timeoutMs) {
                 throw $e;
             }
-            fail($vm + " reported no IP address for interface " + convert.toString($nic) +
-                " within " +
-                convert.toString($timeoutMs) + " ms (the last poll did not answer)");
+            noAddress($vm, $nic, $timeoutMs, "the last poll did not answer");
         }
         if ($ip != "") {
             return $ip;
@@ -165,6 +161,24 @@ export func waitForIp(h as Host, vm as string, nic as int, timeoutMs as int) as 
         }
     }
     return "";
+}
+
+/**
+ * Throw the end of `waitForIp` without an address.
+ *
+ * @param vm {string} the machine
+ * @param nic {int} the guest's network interface
+ * @param timeoutMs {int} how long the wait was
+ * @param hint {string} a likely cause, for the message
+ * @throws {VirtualboxError} kind "virtualbox", always, with `reason` `"timeout"`
+ */
+func noAddress(vm as string, nic as int, timeoutMs as int, hint as string) {
+    failWith(
+        $vm + " reported no IP address for interface " + convert.toString($nic) + " within " +
+            convert.toString($timeoutMs) + " ms (" + $hint + ")",
+        "timeout",
+        "",
+        0);
 }
 
 # --- commands and files in the guest ---------------------------------------
@@ -416,22 +430,30 @@ func closePassword(feeder as task of bool, dir as string) {
         def drain as task of bool init spawn {
             return drainPipe($dir + "/password");
         };
-        try {
-            task.waitTimeout($drain, 2000);
-        } catch (e) {
-            task.discard($drain);
-        }
+        settle($drain);
     }
-    try {
-        task.waitTimeout($feeder, 2000);
-    } catch (e) {
-        task.discard($feeder);
-    }
+    settle($feeder);
     try {
         fs.removeAll($dir);
     } catch (e) {
         $dir = "";
     }
+}
+
+/**
+ * Give a pipe task up to two seconds to end, then let go of it. It polls,
+ * as `task.waitTimeout` returns at once in a cancelled task, and the pipe
+ * must not go away under a task that has yet to open it.
+ *
+ * @param t {task of bool} the writer or the drain
+ */
+func settle(t as task of bool) {
+    def started as time.Time init time.now();
+    while (not task.poll($t) and
+        time.milliseconds(time.sub(time.now(), $started)) < 2000) {
+        nap(10);
+    }
+    task.discard($t);
 }
 
 /**
@@ -448,17 +470,17 @@ func drainPipe(pipe as string) {
 }
 
 /**
- * Refuse a guest-account call over a command prefix.
+ * Refuse a guest-account call over ssh.
  *
  * @param h {Host} the host
  * @param what {string} the call
- * @throws {VirtualboxError} kind "virtualbox" if the host is reached through a prefix
+ * @throws {VirtualboxError} kind "virtualbox" if the host is reached over ssh
  */
 func requireLocal(h as Host, what as string) {
-    if (len($h.config.prefix) > 0) {
+    if ($h.config.remote) {
         fail($what +
-            " needs a local VBoxManage: over a command prefix the password would have to reach " +
-            "the remote host");
+            " needs a local VBoxManage: over ssh the password would have to reach the remote " +
+            "host");
     }
 }
 

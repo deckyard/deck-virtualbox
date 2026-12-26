@@ -28,7 +28,8 @@ an `h` a `Host`, a `vm` a machine's name or UUID.
 | Function | Returns | Does |
 |---|---|---|
 | `virtualbox.local()` | `Config` | run `VBoxManage` from `PATH` here |
-| `virtualbox.remote(prefix)` | `Config` | run it through `ssh` (a prefix that hands one command line to a POSIX remote login shell); every argument is quoted for `sh`, and `\` and `!` are refused |
+| `virtualbox.remote(prefix)` | `Config` | `remoteHost` for a prefix `["ssh", options..., "[user@]host"]` with only `-p`, `-i`, `-J`, `-l`, `-F`, `-o KEY=VALUE`; any other prefix is refused |
+| `virtualbox.remoteHost(h)` | `Config` | run it on another machine through `ssh.run` with an `ssh.Host` (control socket, jump host, options); the login shell must be POSIX sh, and `\` and `!` are refused |
 | `virtualbox.withBinary(c, binary)` | `Config` | another `VBoxManage` program |
 | `virtualbox.withTimeout(c, ms)` | `Config` | the deadline of an ordinary call, 1 to 86400000 ms |
 | `virtualbox.withLongTimeout(c, ms)` | `Config` | the deadline of import, export, clone, snapshots and guest copies |
@@ -74,8 +75,8 @@ an `h` a `Host`, a `vm` a machine's name or UUID.
 
 | Function | Returns | Does |
 |---|---|---|
-| `virtualbox.start(h, vm)` | `null` | start without a window |
-| `virtualbox.startWith(h, vm, mode)` | `null` | start `headless`, `gui` or `separate` |
+| `virtualbox.start(h, vm, opts?)` | `null` | start without a window, or as `StartOptions` says |
+| `virtualbox.startWith(h, vm, mode)` | `null` | deprecated: `start` with `StartOptions{mode: ...}` |
 | `virtualbox.powerOff(h, vm)` | `null` | pull the plug |
 | `virtualbox.acpiShutdown(h, vm)` | `null` | press the power button; the guest shuts down |
 | `virtualbox.pause(h, vm)` | `null` | pause |
@@ -125,7 +126,8 @@ an `h` a `Host`, a `vm` a machine's name or UUID.
 | Field | Meaning |
 |---|---|
 | `binary as string` | the `VBoxManage` program |
-| `prefix as list of string` | the command it runs under; empty to run it here |
+| `remote as bool` | whether it runs on another machine over ssh |
+| `host as ssh.Host` | that machine when `remote` is true; unused otherwise |
 | `timeoutMs as int` | the deadline of an ordinary call |
 | `longTimeoutMs as int` | the deadline of the long operations |
 
@@ -299,6 +301,12 @@ an `h` a `Host`, a `vm` a machine's name or UUID.
 | `stdout as string` | its standard output |
 | `stderr as string` | its error output |
 
+### `StartOptions`
+
+| Field | Meaning |
+|---|---|
+| `mode as string` | `"headless"` (no window, the default), `"gui"` (a window) or `"separate"` (headless, with a window that may be closed) |
+
 ### `VirtualboxError`
 
 Every error of kind `"virtualbox"`.
@@ -307,6 +315,6 @@ Every error of kind `"virtualbox"`.
 |---|---|
 | `kind as string` | always `"virtualbox"` |
 | `message as string` | `virtualbox: ` and what went wrong |
-| `reason as string` | `"exit"` (`VBoxManage` failed), `"timeout"` (no answer within the deadline), `""` otherwise |
+| `reason as string` | `"exit"` (`VBoxManage` failed), `"timeout"` (no answer within the deadline, or no address in `waitForIp`'s time), `"ssh"` (OpenSSH failed), `""` otherwise |
 | `code as string` | the `VBOX_E_*` / `E_*` / `NS_ERROR_*` code `VBoxManage` named, `""` if none |
-| `exitCode as int` | `VBoxManage`'s exit code when `reason` is `"exit"`, 0 otherwise |
+| `exitCode as int` | `VBoxManage`'s exit code when `reason` is `"exit"`, 255 for `"ssh"`, 0 otherwise |

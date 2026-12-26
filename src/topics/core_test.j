@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 # virtualbox - white-box tests for the core topic, and the helpers every
 # topic's tests share. Spliced into virtualbox_test.j via include.
@@ -104,10 +104,60 @@ func lastCall(d as string) {
     return $all[len($all) - 1];
 }
 
+/**
+ * Put the fake `ssh` first on PATH, in `bin/` of an answer directory.
+ *
+ * @param d {string} the answer directory, from `fakeDir`
+ */
+func fakeSsh(d as string) {
+    if (not os.hasEnv("FAKE_VBOX_PATH0")) {
+        os.setEnv("FAKE_VBOX_PATH0", os.getEnv("PATH"));
+    }
+    fs.mkdir($d + "/bin");
+    fs.writeString($d + "/bin/ssh", strings.join(FAKE_SSH, "\n"));
+    fs.chmod($d + "/bin/ssh", 0o755);
+    os.setEnv("PATH", $d + "/bin:" + os.getEnv("FAKE_VBOX_PATH0"));
+}
+
+/**
+ * A host that runs the fake `VBoxManage` over the fake `ssh` of an answer
+ * directory.
+ *
+ * @param d {string} the answer directory, from `fakeDir`
+ * @param h {ssh.Host} the ssh host
+ * @return {Host} the host
+ */
+func fakeRemote(d as string, h as ssh.Host) {
+    fakeSsh($d);
+    def vb as Host init fakeHost();
+    $vb.config = withBinary(remoteHost($h), $d + "/fake-vboxmanage");
+    return $vb;
+}
+
+/**
+ * Every argument list the fake `ssh` received.
+ *
+ * @param d {string} the answer directory
+ * @return {list of string} each call's arguments joined by `|`
+ */
+func sshCalls(d as string) {
+    def out as list of string init [];
+    def current as list of string init [];
+    for (def line in strings.split(fs.readString($d + "/ssh-argv.log"), "\n")) {
+        if ($line == "----") {
+            $out[] = strings.join($current, "|");
+            $current = [];
+        } elseif ($line != "") {
+            $current[] = $line;
+        }
+    }
+    return $out;
+}
+
 func testLocalDefaults() {
     def c as Config init local();
     testing.assertEqual($c.binary, "VBoxManage");
-    testing.assertEqual(len($c.prefix), 0);
+    testing.assertEqual($c.remote, false);
     testing.assertEqual($c.timeoutMs, DEFAULT_TIMEOUT_MS);
     testing.assertEqual($c.longTimeoutMs, DEFAULT_LONG_TIMEOUT_MS);
 }
@@ -118,24 +168,288 @@ func testRemoteQuotesEveryArgumentForTheRemoteShell() {
         strings.join(
             commandLine($c, ["showvminfo", "it's mine; rm -rf /", "--machinereadable"]),
             "|"),
-        "ssh|-o|BatchMode=yes|admin@vmhost|env|LC_ALL=C.UTF-8|'VBoxManage'|'showvminfo'|" +
-            "'it'\\''s mine; rm -rf /'|'--machinereadable'");
+        "ssh|-o|BatchMode=yes|-o|StrictHostKeyChecking=yes|-T|--|admin@vmhost|" +
+            "'env' 'LC_ALL=C.UTF-8' 'VBoxManage' 'showvminfo' 'it'\\''s mine; rm -rf /' " +
+            "'--machinereadable'");
     testing.assertEqual(
         strings.join(commandLine(local(), ["list", "vms"]), "|"),
         "env|LC_ALL=C.UTF-8|VBoxManage|list|vms");
 }
 
+func testRemoteMapsAPrefixToAnSshHost() {
+    def c as Config init remote([
+        "ssh",
+        "-p",
+        "2222",
+        "-i",
+        "/home/a/.ssh/id_ed25519",
+        "-J",
+        "jump",
+        "-l",
+        "admin",
+        "-F",
+        "/dev/null",
+        "-o",
+        "ConnectTimeout=5",
+        "-o",
+        "batchmode=YES",
+        "-o",
+        "StrictHostKeyChecking=accept-new",
+        "vmhost"
+    ]);
+    testing.assertTrue($c.remote);
+    testing.assertEqual($c.host.destination, "admin@vmhost");
+    testing.assertEqual($c.host.port, 2222);
+    testing.assertEqual($c.host.identity, "/home/a/.ssh/id_ed25519");
+    testing.assertEqual($c.host.jump, "jump");
+    testing.assertEqual($c.host.config, "/dev/null");
+    testing.assertEqual($c.host.hostKeys, "accept-new");
+    testing.assertEqual(len($c.host.options), 1);
+    testing.assertEqual($c.host.options["ConnectTimeout"], "5");
+    def built as ssh.Host init ssh.Host{
+        destination: "admin@vmhost",
+        port: 2222,
+        identity: "/home/a/.ssh/id_ed25519",
+        jump: "jump",
+        config: "/dev/null",
+        hostKeys: "accept-new",
+        options: {"ConnectTimeout": "5"}
+    };
+    testing.assertEqual(
+        commandLine($c, ["list", "vms"]),
+        commandLine(remoteHost($built), ["list", "vms"]));
+    testing.assertEqual(
+        commandLine(remote(["ssh", "admin@vmhost"]), ["list", "vms"]),
+        [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "StrictHostKeyChecking=yes",
+            "-T",
+            "--",
+            "admin@vmhost",
+            "'env' 'LC_ALL=C.UTF-8' 'VBoxManage' 'list' 'vms'"
+        ]);
+}
+
+func testRemoteRefusesAPrefixItCannotMap() {
+    def bad as list of list of string init [
+        ["/usr/bin/ssh", "vmhost"],
+        ["sshpass", "-e", "ssh", "vmhost"],
+        ["ssh"],
+        ["ssh", "-v", "vmhost"],
+        ["ssh", "-p"],
+        ["ssh", "-p", "22", "-p", "23", "vmhost"],
+        ["ssh", "-p", "x", "vmhost"],
+        ["ssh", "-p", "70000", "vmhost"],
+        ["ssh", "-p", "0", "vmhost"],
+        ["ssh", "-o", "BatchMode", "vmhost"],
+        ["ssh", "-o", "BatchMode=no", "vmhost"],
+        ["ssh", "-o", "StrictHostKeyChecking=no", "vmhost"],
+        ["ssh", "-o", "ControlPath=/tmp/s", "vmhost"],
+        ["ssh", "-o", "ConnectTimeout=5", "-o", "connecttimeout=6", "vmhost"],
+        ["ssh", "-l", "a", "b@vmhost"],
+        ["ssh", "vmhost", "uptime"],
+        ["ssh", "vmhost", "-p", "22"],
+        ["ssh", "-oPort=22", "vmhost"],
+        ["ssh", "-p2222", "vmhost"],
+        ["ssh", "ssh://vmhost"],
+        ["ssh", "--", "vmhost"],
+        ["ssh", "-J", "-x", "vmhost"]
+    ];
+    for (def prefix in $bad) {
+        try {
+            remote($prefix);
+            missed(strings.join($prefix, " "));
+        } catch (e) {
+            testing.assertEqual($e.kind, "virtualbox");
+            testing.assertContains($e.message, "virtualbox: the command prefix ");
+            testing.assertContains($e.message, "use remoteHost with an ssh.Host");
+        }
+    }
+    try {
+        remote(["ssh", "-l", "a", "b@vmhost"]);
+        missed("user twice");
+    } catch (e) {
+        testing.assertContains($e.message, "names the user twice, with -l and in \"b@vmhost\"");
+    }
+}
+
+func testRemoteHostRefusesAnUnusableHost() {
+    def h as ssh.Host init ssh.Host{destination: "vmhost"};
+    $h.destination = "-oProxyCommand=x";
+    try {
+        remoteHost($h);
+        missed("destination");
+    } catch (e) {
+        testing.assertEqual($e.kind, "virtualbox");
+        testing.assertEqual($e.reason, "");
+        testing.assertContains($e.message, "virtualbox: the ssh host: the destination must be");
+    }
+}
+
+# Words awkward to a shell reach the remote VBoxManage as they were, through
+# the fake ssh and a real sh -c.
+func testRemoteRunsVBoxManageOverSsh() {
+    def d as string init fakeDir();
+    defer fs.removeAll($d);
+    def h as Host init fakeRemote($d, ssh.Host{destination: "admin@vmhost"});
+    def words as list of string init [
+        "it's mine; rm -rf /",
+        " ",
+        "'",
+        "''",
+        "'a'",
+        "a  b",
+        "$HOME",
+        "$\{PATH\}",
+        "`id`",
+        "$(id)",
+        "\"q\"",
+        "a;b|c&d",
+        "*.vdi",
+        "~/x",
+        "--machinereadable",
+        "é ü 中文",
+        "a=b",
+        "#c",
+        "x>y<z",
+        "(a)",
+        "\{a,b\}",
+        "[ab]",
+        "%s",
+        "‮x"
+    ];
+    run($h, lists.concat(["showvminfo"], $words));
+    testing.assertEqual(lastCall($d), strings.join(lists.concat(["showvminfo"], $words), "|"));
+    testing.assertEqual(strings.trim(fs.readString($d + "/lc_all.seen")), "C.UTF-8");
+    def sent as list of string init sshCalls($d);
+    testing.assertEqual(len($sent), 1);
+    testing.assertTrue(strings.startsWith(
+        $sent[0],
+        "-o|BatchMode=yes|-o|StrictHostKeyChecking=yes|-T|--|admin@vmhost|'env' 'LC_ALL=C.UTF-8' '"));
+}
+
+func testRemoteSshFailureIsAVirtualboxError() {
+    def d as string init fakeDir();
+    defer fs.removeAll($d);
+    def h as Host init fakeRemote($d, ssh.Host{destination: "admin@vmhost"});
+    answer($d, "ssh", "exit", "255");
+    answer($d, "ssh", "err", "ssh: connect to host vmhost port 22: Connection refused\n");
+    try {
+        vms($h);
+        missed("exit 255");
+    } catch (e) {
+        testing.assertEqual($e.kind, "virtualbox");
+        testing.assertEqual($e.reason, "ssh");
+        testing.assertEqual($e.exitCode, 255);
+        testing.assertEqual(
+            $e.message,
+            "virtualbox: list vms: ssh failed (exit 255): ssh: connect to host vmhost port 22: " +
+                "Connection refused");
+    }
+}
+
+func testRemoteDeadlineIsAVirtualboxTimeout() {
+    def d as string init fakeDir();
+    defer fs.removeAll($d);
+    def h as Host init fakeRemote($d, ssh.Host{destination: "admin@vmhost"});
+    $h.config = withTimeout($h.config, 200);
+    answer($d, "list_vms", "sleep", "7");
+    def started as time.Time init time.now();
+    try {
+        vms($h);
+        missed("deadline");
+    } catch (e) {
+        testing.assertEqual($e.kind, "virtualbox");
+        testing.assertEqual($e.reason, "timeout");
+        testing.assertEqual($e.message, "virtualbox: list vms: no answer after 200 ms, stopped");
+    }
+    testing.assertTrue(time.milliseconds(time.sub(time.now(), $started)) < 4000);
+}
+
+func testRemoteOutputCapIsALimit() {
+    def d as string init fakeDir();
+    defer fs.removeAll($d);
+    def h as Host init fakeRemote($d, ssh.Host{destination: "admin@vmhost", maxOutput: 10});
+    answer($d, "list_vms", "out", strings.replicate("x", 100));
+    try {
+        vms($h);
+        missed("cap");
+    } catch (e) {
+        testing.assertEqual($e.kind, "limit");
+        testing.assertContains($e.message, "virtualbox: list vms: output passed the 10-byte cap");
+    }
+}
+
+func testRemoteWithoutSsh() {
+    def d as string init fakeDir();
+    defer fs.removeAll($d);
+    def h as Host init fakeRemote($d, ssh.Host{destination: "admin@vmhost"});
+    fs.remove($d + "/bin/ssh");
+    os.setEnv("PATH", $d + "/bin");
+    defer os.setEnv("PATH", os.getEnv("FAKE_VBOX_PATH0"));
+    try {
+        vms($h);
+        missed("no ssh");
+    } catch (e) {
+        testing.assertEqual($e.kind, "virtualbox");
+        testing.assertEqual($e.reason, "");
+        testing.assertContains($e.message, "virtualbox: cannot run ssh (is OpenSSH installed?)");
+    }
+}
+
+func testRemoteSharesAControlSocket() {
+    def d as string init fakeDir();
+    defer fs.removeAll($d);
+    def socket as string init $d + "/socket";
+    def h as Host init fakeRemote($d, ssh.Host{destination: "admin@vmhost", control: $socket});
+    try {
+        vms($h);
+        missed("no socket");
+    } catch (e) {
+        testing.assertEqual($e.kind, "virtualbox");
+        testing.assertContains($e.message, "virtualbox: list vms: no control socket at");
+    }
+    fs.writeString($socket, "");
+    vms($h);
+    testing.assertContains(
+        sshCalls($d)[0],
+        "|-o|ControlMaster=no|-o|ControlPath=" + $socket + "|-T|--|admin@vmhost|");
+}
+
+func testRemoteRefusalsKeepTheirKindAndMessage() {
+    def c as Config init remote(["ssh", "admin@vmhost"]);
+    try {
+        commandLine($c, ["list", "a\\b"]);
+        missed("backslash");
+    } catch (e) {
+        testing.assertEqual($e.kind, "virtualbox");
+        testing.assertEqual(
+            $e.message,
+            "virtualbox: over ssh an argument may not hold \\ or !, got \"a\\b\"");
+    }
+    # withBinary refuses a control character; a Config changed by hand still cannot pass one
+    $c.binary = "VBox\nManage";
+    try {
+        commandLine($c, ["list", "vms"]);
+        missed("newline");
+    } catch (e) {
+        testing.assertEqual($e.kind, "virtualbox");
+        testing.assertContains($e.message, "may not hold a control character");
+    }
+}
+
 func testRemoteRefusesWhatANonPosixShellWouldRead() {
     def h as Host init fakeHost();
-    $h.config = remote(["/nonexistent/ssh", "admin@vmhost"]);
+    $h.config = remote(["ssh", "admin@vmhost"]);
     for (def bad in ["/x\\", "/x!y"]) {
         try {
             setGuestProperty($h, "web", $bad, "; touch /tmp/pwned; echo #");
             missed($bad);
         } catch (e) {
-            testing.assertContains(
-                $e.message,
-                "over a command prefix an argument may not hold \\ or !");
+            testing.assertContains($e.message, "over ssh an argument may not hold \\ or !");
         }
     }
     try {
@@ -231,6 +545,19 @@ func testOpenRefusesAnOldOrSilentVirtualBox() {
     }
 }
 
+func testOpenRefusesAnImpossibleVersion() {
+    def d as string init fakeDir();
+    defer fs.removeAll($d);
+    answer($d, "--version", "out", "99999999999999999999.0.0\n");
+    try {
+        open(fakeHost().config);
+        missed("version");
+    } catch (e) {
+        testing.assertEqual($e.kind, "virtualbox");
+        testing.assertContains($e.message, "printed no version");
+    }
+}
+
 func testOpenWithoutTheProgram() {
     try {
         open(withBinary(local(), "/nonexistent/VBoxManage"));
@@ -321,6 +648,35 @@ func testACallPastItsDeadlineIsKilled() {
     testing.assertTrue(time.milliseconds(time.sub(time.now(), $started)) < 3000);
 }
 
+# A cancelled task stops the VBoxManage it waits for; this one says when it
+# started and when it got SIGTERM.
+func testACancelledCallStopsVBoxManage() {
+    def d as string init fakeDir();
+    defer fs.removeAll($d);
+    fs.writeString(
+        $d + "/fake-vboxmanage",
+        "#!/bin/sh\ntrap 'echo stopped > \"" + $d + "/stopped\"; exit 1' TERM\n" + "echo > \"" +
+            $d + "/started\"\n" + "for i in $(seq 100); do sleep 0.05; done\n");
+    def h as Host init fakeHost();
+    def t as task of bool init spawn {
+        vms($h);
+        return true;
+    };
+    def polls as int init 0;
+    while (not fs.exists($d + "/started") and $polls < 300) {
+        time.sleep(time.fromMilliseconds(10));
+        $polls = $polls + 1;
+    }
+    task.cancel($t);
+    try {
+        task.wait($t);
+        missed("cancelled");
+    } catch (e) {
+        testing.assertEqual($e.kind, "cancelled");
+    }
+    testing.assertTrue(fs.exists($d + "/stopped"));
+}
+
 func testRunPassesItsArgumentsAsTheyAre() {
     def d as string init fakeDir();
     defer fs.removeAll($d);
@@ -374,7 +730,6 @@ func testShownCutsAndCleans() {
     testing.assertEqual(shown("a\u0001b"), "\"a?b\"");
     testing.assertEqual(shown("a\u0085b\u202Ec\u2066d"), "\"a?b?c?d\"");
     testing.assertEqual(len(shown(strings.replicate("x", 300))), 205);
-    testing.assertEqual(shellQuoted("a'b"), "'a'\\''b'");
 }
 
 func testAVBoxManageThatIgnoresSigtermIsLeftRunning() {

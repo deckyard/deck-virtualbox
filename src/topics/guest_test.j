@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 # virtualbox - white-box tests for the guest topic. Spliced into
 # virtualbox_test.j via include.
@@ -48,6 +48,7 @@ func testGuestIpAndWaitForIp() {
             $e.message,
             "virtualbox: web reported no IP address for interface 0 within 300 ms (are the Guest " +
                 "Additions running?)");
+        testing.assertEqual($e.reason, "timeout");
     }
     testing.assertTrue(time.milliseconds(time.sub(time.now(), $started)) < 3000);
     answer($d, IP0_KEY, "sleep", "4");
@@ -60,6 +61,7 @@ func testGuestIpAndWaitForIp() {
             $e.message,
             "virtualbox: web reported no IP address for interface 0 within 500 ms (the last poll " +
                 "did not answer)");
+        testing.assertEqual($e.reason, "timeout");
     }
     testing.assertTrue(time.milliseconds(time.sub(time.now(), $started)) < 2500);
     try {
@@ -270,4 +272,28 @@ func testAPasswordPipeNobodyReadsDoesNotHang() {
     def argv as list of string init strings.split(lastCall($d), "|");
     testing.assertFalse(fs.exists($argv[6][..len($argv[6]) - 9]));
     testing.assertFalse(fs.exists($d + "/password.seen"));
+}
+
+# Cancelled before VBoxManage opened the pipe, the writer is still released
+# before the pipe goes away.
+func testACancelledTaskReleasesThePasswordWriter() {
+    def dir as string init passwordDir();
+    def feeder as task of bool init spawn {
+        return feedPassword($dir + "/password", "secret");
+    };
+    def t as task of bool init spawn {
+        defer closePassword($feeder, $dir);
+        time.sleep(time.fromSeconds(10));
+        return true;
+    };
+    time.sleep(time.fromMilliseconds(100));
+    task.cancel($t);
+    try {
+        task.wait($t);
+        missed("cancelled");
+    } catch (e) {
+        testing.assertEqual($e.kind, "cancelled");
+    }
+    testing.assertTrue(task.poll($feeder));
+    testing.assertFalse(fs.exists($dir));
 }

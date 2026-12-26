@@ -10,7 +10,8 @@ create and delete machines, start and stop them, forward ports, take and
 restore snapshots, clone, import and export appliances, read the guest's IP,
 and run commands or copy files in the guest. Names and paths are checked
 before they reach `VBoxManage`, a guest password never appears on a command
-line, and a command prefix (`ssh`) drives a VirtualBox on another machine.
+line, and [`@deckyard/ssh`](https://github.com/deckyard/deck-ssh) drives a
+VirtualBox on another machine.
 
 This deck is part of [Deckyard](https://github.com/deckyard), community decks for [Jennifer](https://jennifer-lang.dev/).
 
@@ -41,14 +42,18 @@ io.printf("up at %s\n", virtualbox.waitForIp($vb, "build-1", 0, 180000));
 
 ## Requirements
 
-Jennifer 0.29.0 or newer, the default `jennifer` binary (the deck runs
+Jennifer 0.31.0 or newer, the default `jennifer` binary (the deck runs
 programs, capability `exec`; `jennifer-tiny` cannot), and VirtualBox 7.0 or
-newer with `VBoxManage` on `PATH`, here or on the host a prefix reaches.
-Commands and copies in the guest need the Guest Additions.
+newer with `VBoxManage` on `PATH`, here or on the remote host.
+Commands and copies in the guest need the Guest Additions. The deck depends
+on [`@deckyard/ssh`](https://github.com/deckyard/deck-ssh), which runs
+`VBoxManage` on a remote host; `jvc` vendors it alongside. A remote host
+needs OpenSSH's `ssh` here and a POSIX login shell there.
 
 ## Development
 
 ```sh
+tools/vendor-deps.sh                 # once first: vendor @deckyard/ssh (network)
 tools/check-all.sh                   # the full gate, as CI runs it
 jennifer test src/virtualbox_test.j  # the tests, against a fake VBoxManage
 tools/check-docs.sh                  # docs against the code
