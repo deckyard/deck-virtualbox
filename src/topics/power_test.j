@@ -10,7 +10,7 @@ func testStartAndControl() {
     defer fs.removeAll($d);
     start(fakeHost(), "web");
     start(fakeHost(), "web", StartOptions{mode: "gui"});
-    startWith(fakeHost(), "web", "separate");
+    start(fakeHost(), "web", StartOptions{mode: "separate"});
     powerOff(fakeHost(), "web");
     acpiShutdown(fakeHost(), "web");
     pause(fakeHost(), "web");

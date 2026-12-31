@@ -40,20 +40,6 @@ export func start(h as Host, vm as string, opts? as StartOptions) as null {
 }
 
 /**
- * Start a machine in a given mode.
- *
- * @param h {Host} the host
- * @param vm {string} the machine's name or UUID
- * @param mode {string} `headless` (no window), `gui` (a window) or `separate` (headless, with a
- *   window that may be closed)
- * @throws {VirtualboxError} kind "virtualbox" if the name or mode is unusable or VirtualBox refuses
- * @deprecated use `virtualbox.start` with `virtualbox.StartOptions`; removed in 0.4.0
- */
-export func startWith(h as Host, vm as string, mode as string) as null {
-    start($h, $vm, StartOptions{mode: $mode});
-}
-
-/**
  * Run a `controlvm` action on a running machine.
  *
  * @param h {Host} the host

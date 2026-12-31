@@ -73,7 +73,6 @@ an `h` a `Host`, a `vm` a machine's name or UUID.
 | Function | Returns | Does |
 |---|---|---|
 | `virtualbox.start(h, vm, opts?)` | `null` | start without a window, or as `StartOptions` says |
-| `virtualbox.startWith(h, vm, mode)` | `null` | deprecated: `start` with `StartOptions{mode: ...}` |
 | `virtualbox.powerOff(h, vm)` | `null` | pull the plug |
 | `virtualbox.acpiShutdown(h, vm)` | `null` | press the power button; the guest shuts down |
 | `virtualbox.pause(h, vm)` | `null` | pause |
