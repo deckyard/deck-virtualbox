@@ -728,7 +728,8 @@ func lastLine(s as string) {
  * @return {os.Result} the exit code and output
  * @throws {VirtualboxError} kind "virtualbox" if an argument cannot go over ssh, it cannot
  *   start, runs too long, `ssh` fails or it prints something that is not UTF-8
- * @throws {Error} kind "limit" if `ssh` stopped it at the host's output cap
+ * @throws {Error} kind "limit" if it printed more than 16 MiB, or `ssh` stopped it at the
+ *   host's output cap
  */
 func execute(c as Config, args as list of string, timeoutMs as int, what as string) {
     def r as os.Result;
@@ -808,6 +809,7 @@ func executeRemote(c as Config, args as list of string, timeoutMs as int, what a
  * @return {os.Result} the exit code and output
  * @throws {VirtualboxError} kind "virtualbox" if it cannot start, runs too long or prints
  *   something that is not UTF-8
+ * @throws {Error} kind "limit" if it prints more than the 16 MiB `os.wait` captures of a stream
  */
 func executeLocal(c as Config, args as list of string, timeoutMs as int, what as string) {
     def argv as list of string init vboxCommand($c, $args);
@@ -836,6 +838,10 @@ func executeLocal(c as Config, args as list of string, timeoutMs as int, what as
         }
         os.release($p);
         failWith($late + ", stopped", "timeout", "", 0);
+    }
+    if (os.waitBytes($p).truncated) {
+        os.release($p);
+        throw Error{kind: "limit", message: "virtualbox: " + $what + ": printed more than 16 MiB"};
     }
     def r as os.Result;
     try {

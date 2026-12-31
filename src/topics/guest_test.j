@@ -37,6 +37,22 @@ func testGuestIpAndWaitForIp() {
     answer($d, IP0_KEY, "out", "Value: 10.0.2.15\n");
     testing.assertEqual(guestIp(fakeHost(), "web", 0), "10.0.2.15");
     testing.assertEqual(waitForIp(fakeHost(), "web", 0, 5000), "10.0.2.15");
+    for (def bad in ["-oProxyCommand=evil", "10.0.2", "10.0.2.256", "10.0.2.15.", "fe80::1"]) {
+        answer($d, IP0_KEY, "out", "Value: " + $bad + "\n");
+        for (def wait in [false, true]) {
+            try {
+                if ($wait) {
+                    waitForIp(fakeHost(), "web", 0, 5000);
+                } else {
+                    guestIp(fakeHost(), "web", 0);
+                }
+                missed($bad);
+            } catch (e) {
+                testing.assertEqual($e.kind, "virtualbox");
+                testing.assertContains($e.message, "web reported no IPv4 address for interface 0");
+            }
+        }
+    }
     answer($d, IP0_KEY, "out", "No value set!\n");
     testing.assertEqual(guestIp(fakeHost(), "web", 0), "");
     def started as time.Time init time.now();
@@ -137,6 +153,24 @@ func testGuestRunGivesTheProgramsOwnExitCode() {
             credentials("ada", "pw"),
             ["/bin/sh"]);
         testing.assertEqual($r.status + " " + convert.toString($r.exitCode), $cases[$code]);
+    }
+}
+
+func testGuestOutputPastTheCaptureIsALimit() {
+    def d as string init fakeDir();
+    defer fs.removeAll($d);
+    for (def stream in ["out", "err"]) {
+        answer($d, "guestcontrol_web_run", $stream, strings.replicate("a", 16777217));
+        try {
+            guestRun(fakeHost(), "web", credentials("ada", "pw"), ["/bin/cat", "/big"]);
+            missed($stream);
+        } catch (e) {
+            testing.assertEqual($e.kind, "limit");
+            testing.assertEqual(
+                $e.message,
+                "virtualbox: guestcontrol web run: printed more than 16 MiB");
+        }
+        answer($d, "guestcontrol_web_run", $stream, "");
     }
 }
 

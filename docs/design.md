@@ -105,7 +105,14 @@ Not in scope:
 - `run` passes its arguments as given; callers build them from trusted
   values.
 - Parsed output is capped at 4 MiB and 50,000 lines, because each parsed line
-  costs the interpreter several KiB; error output is read up to 64 KiB.
+  costs the interpreter several KiB; error output is read up to 64 KiB. A
+  local call that prints more than the 16 MiB `os.wait` captures of a stream,
+  such as a program under `guestRun`, throws `"limit"` instead of returning
+  cut text.
+- A new machine's, disk's or snapshot's UUID is read only from a line of its
+  own shape, the last one: the names VBoxManage echoes can hold `UUID: ...`.
+- `guestIp` and `waitForIp` return only a dotted IPv4 address, since software
+  in the guest sets the property.
 - Text from VBoxManage in an error message is cut to 300 characters, with
   control characters and the bidirectional controls that reorder a terminal
   line replaced.
@@ -116,7 +123,7 @@ Not in scope:
 
 ## Testing and validation
 
-- `src/virtualbox_test.j` includes the seven topic overlays (78 tests). They
+- `src/virtualbox_test.j` includes the seven topic overlays (79 tests). They
   run a fake `VBoxManage` (a POSIX sh script) that logs its arguments and
   answers from canned output, exit code and delay files, records the password
   it was handed and its mode, and can ignore SIGTERM to test the grace

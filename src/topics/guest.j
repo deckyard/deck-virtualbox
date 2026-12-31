@@ -9,6 +9,10 @@
 # how often waitForIp asks, in milliseconds
 def const IP_POLL_MS as int init 1000;
 
+# a dotted IPv4 address
+def const IPV4 as string init '^((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}' +
+    '(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$';
+
 /**
  * A guest account, for the commands and copies in the guest.
  *
@@ -98,11 +102,21 @@ export func unsetGuestProperty(h as Host, vm as string, key as string) as null {
  * @param vm {string} the machine's name or UUID
  * @param nic {int} the guest's network interface, from 0 (not the NIC slot, which counts from 1)
  * @return {string} the address, `""` before the guest reports one
- * @throws {VirtualboxError} kind "virtualbox" if an argument is unusable or VirtualBox refuses
+ * @throws {VirtualboxError} kind "virtualbox" if an argument is unusable, VirtualBox refuses or the
+ *   guest reported something other than an IPv4 address
  */
 export func guestIp(h as Host, vm as string, nic as int) as string {
     checkRange($nic, 0, 35, "the guest interface");
-    return guestProperty($h, $vm, "/VirtualBox/GuestInfo/Net/" + convert.toString($nic) + "/V4/IP");
+    def ip as string init guestProperty(
+        $h,
+        $vm,
+        "/VirtualBox/GuestInfo/Net/" + convert.toString($nic) + "/V4/IP");
+    # software in the guest writes the property
+    if ($ip != "" and not regex.matches(IPV4, $ip)) {
+        fail($vm + " reported no IPv4 address for interface " + convert.toString($nic) + ": " +
+            shown($ip));
+    }
+    return $ip;
 }
 
 /**
@@ -118,8 +132,9 @@ export func guestIp(h as Host, vm as string, nic as int) as string {
  * @param nic {int} the guest's network interface, from 0
  * @param timeoutMs {int} how long to wait, 1 to 86400000
  * @return {string} the address
- * @throws {VirtualboxError} kind "virtualbox" if an argument is unusable, VirtualBox refuses, or no
- *   address comes in time (reason "timeout")
+ * @throws {VirtualboxError} kind "virtualbox" if an argument is unusable, VirtualBox refuses, the
+ *   guest reported something other than an IPv4 address, or no address comes in time (reason
+ *   "timeout")
  * @example
  *   virtualbox.start($vb, "web");
  *   def ip as string init virtualbox.waitForIp($vb, "web", 0, 120000);
@@ -218,6 +233,7 @@ export func credentials(username as string, password as string) as Credentials {
  * @return {GuestResult} how it ended and its output
  * @throws {VirtualboxError} kind "virtualbox" if an argument is unusable, the host is remote, or
  *   `VBoxManage` cannot run the program (no Guest Additions, a wrong password, no such program)
+ * @throws {Error} kind "limit" if the program printed more than 16 MiB to a stream
  * @example
  *   def r as virtualbox.GuestResult init virtualbox.guestRun($vb, "web",
  *       virtualbox.credentials("ada", $password), ["/usr/bin/uptime"]);

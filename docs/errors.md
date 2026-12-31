@@ -21,8 +21,9 @@ SIGTERM and up to 5 seconds to stop):
   deck stops the local `ssh` (SIGTERM, then SIGKILL) and there is no grace
   period; the remote `VBoxManage` may run on;
 - `VBoxManage` printed more than 4 Mi characters or 50 000 lines, which no
-  real answer does, so the parsers stay within a few hundred MiB. This one is
-  a plain `Error` of kind `"limit"`, not a `VirtualboxError`;
+  real answer does, so the parsers stay within a few hundred MiB; or a
+  program run with `guestRun` printed more than 16 MiB. This one is a plain
+  `Error` of kind `"limit"`, not a `VirtualboxError`;
 - `VBoxManage` fails. The message carries its first error line, its
   `VBOX_E_*` / `E_*` / `NS_ERROR_*` code and the exit code:
   `virtualbox: startvm web: Could not find a registered machine named 'web'

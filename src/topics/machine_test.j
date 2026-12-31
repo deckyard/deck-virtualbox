@@ -132,6 +132,22 @@ func testCreateRegistersAndReturnsTheUuid() {
             testing.assertContains($e.message, "the OS type must be an id");
         }
     }
+    def forged as string init "x UUID: 11111111-2222-3333-4444-555555555555";
+    answer(
+        $d,
+        "createvm",
+        "out",
+        strings.replace(fixture("createvm.out"), "'web'", "'" + $forged + "'"));
+    testing.assertEqual(
+        create(fakeHost(), $forged, "Ubuntu_64"),
+        "4e5c3b6a-1f2d-4c8e-9a7b-0d1e2f3a4b5c");
+    answer($d, "createvm", "out", "Virtual machine '" + $forged + "' is created.\n");
+    try {
+        create(fakeHost(), $forged, "Ubuntu_64");
+        missed("a UUID in the name only");
+    } catch (e) {
+        testing.assertContains($e.message, "printed no UUID");
+    }
     answer($d, "createvm", "out", "done\n");
     try {
         create(fakeHost(), "web", "Ubuntu_64");

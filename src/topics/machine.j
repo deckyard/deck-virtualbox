@@ -452,25 +452,29 @@ func createVm(h as Host, name as string, osType as string, baseFolder as string)
         $args[] = "--basefolder";
         $args[] = $baseFolder;
     }
-    return printedUuid(call($h, $args, "createvm " + $name), "createvm " + $name);
+    return printedUuid(call($h, $args, "createvm " + $name), "", "createvm " + $name);
 }
 
 /**
- * The UUID a command printed (`UUID: ...`).
+ * The UUID a command printed, from its last line that is `label`, `UUID: `
+ * and a UUID and nothing else: the output also quotes names and paths, which
+ * may hold `UUID: ` themselves.
  *
  * @param out {string} its output
+ * @param label {string} what the line starts with, as a regular expression
  * @param what {string} the command, for the message
  * @return {string} the UUID
  * @throws {VirtualboxError} kind "virtualbox" if it printed none
  */
-func printedUuid(out as string, what as string) {
-    def m as regex.Match init regex.find(
-        'UUID: ([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})',
+func printedUuid(out as string, label as string, what as string) {
+    def found as list of regex.Match init regex.findAll(
+        '(?m)^' + $label +
+            'UUID: ([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\r?$',
         $out);
-    if ($m.start < 0) {
+    if (len($found) == 0) {
         fail($what + ": printed no UUID: " + shown(strings.trim($out)));
     }
-    return $m.groups[0];
+    return $found[len($found) - 1].groups[0];
 }
 
 /**
@@ -811,5 +815,5 @@ export func createDisk(h as Host, path as string, sizeMb as int) as string {
             "VDI"
         ],
         "createmedium");
-    return printedUuid($out, "createmedium");
+    return printedUuid($out, 'Medium created\. ', "createmedium");
 }

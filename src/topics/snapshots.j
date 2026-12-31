@@ -100,6 +100,7 @@ export func takeSnapshot(h as Host, vm as string, name as string, description as
     }
     return printedUuid(
         callLong($h, $args, "snapshot " + $vm + " take"),
+        'Snapshot taken\. ',
         "snapshot " + $vm + " take");
 }
 

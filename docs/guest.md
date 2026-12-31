@@ -13,7 +13,8 @@ def ip as string init virtualbox.waitForIp($vb, "web", 0, 180000);
 
 It fails after the timeout, which usually means the Guest Additions are not
 installed or not running yet; each poll gets at most the time left. `guestIp`
-reads it once, `""` when it is not there.
+reads it once, `""` when it is not there. Software in the guest writes the
+property, so both throw when it holds anything but a dotted IPv4 address.
 
 The property can survive a hard power-off, so right after `start` it may
 still hold the address of the previous boot. Remove it first when that
@@ -55,7 +56,8 @@ virtualbox.copyFrom($vb, "web", $admin, "/var/log/syslog", "/tmp/web-syslog");
 
 The program is named by its absolute path in the guest; the list is its
 whole argument vector, the path first. A command runs within the ordinary
-deadline (one minute; `withTimeout` for longer ones).
+deadline (one minute; `withTimeout` for longer ones). More than 16 MiB on
+its standard or error output is an error of kind `"limit"`.
 
 `VBoxManage` folds the program's exit code into its own: 0 stays 0, 1 to
 93 become 33 to 125, anything higher 126, and 18 or 19 mean a signal or an
