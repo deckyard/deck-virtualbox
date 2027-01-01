@@ -319,7 +319,7 @@ func testRemoteRunsVBoxManageOverSsh() {
         "\{a,b\}",
         "[ab]",
         "%s",
-        "‮x"
+        "\u202ex"
     ];
     run($h, lists.concat(["showvminfo"], $words));
     testing.assertEqual(lastCall($d), strings.join(lists.concat(["showvminfo"], $words), "|"));
